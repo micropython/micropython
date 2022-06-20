@@ -10,6 +10,7 @@ package(
         "lock.py",
         "queue.py",
         "stream.py",
+        "taskgroup.py",
     ),
     base_path="..",
     opt=3,
