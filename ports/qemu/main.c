@@ -34,6 +34,7 @@
 #include "extmod/modnetwork.h"
 #include "shared/runtime/gchelper.h"
 #include "shared/runtime/pyexec.h"
+#include "shared/runtime/semihosting.h"
 
 #if MICROPY_PY_LWIP
 #include "lwip/init.h"
