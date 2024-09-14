@@ -330,7 +330,7 @@ all: $(BUILD)/firmware.elf $(BUILD)/firmware.bin
 
 .PHONY: repl
 repl: $(QEMU_RUN_TARGET)
-	$(ECHO) "Use machine.reset() to exit"
+	$(ECHO) "Use \"import machine; machine.reset()\" to exit, or press CTRL+A followed by X"
 	$(QEMU_SYSTEM) $(QEMU_ARGS) -serial mon:stdio $(QEMU_RUN_CMD) $<
 
 .PHONY: run
