@@ -327,6 +327,13 @@ SRC_QSTR += $(SRC_C) $(LIBM_SRC_C)
 # Main targets
 
 all: $(BUILD)/firmware.elf $(BUILD)/firmware.bin
+ifneq ($(strip $(QEMU_FS_ROOT)),)
+ifneq ($(wildcard $(QEMU_FS_ROOT)/.),)
+QEMU_ARGS += -semihosting-config arg="-mp $(QEMU_FS_ROOT)"
+else
+$(error "$(QEMU_FS_ROOT)" is not a directory.)
+endif
+endif
 
 .PHONY: repl
 repl: $(QEMU_RUN_TARGET)
