@@ -43,9 +43,18 @@ pin_2a, pin_2b = {
 pin_1a = 4
 pin_1b = 5
 
+if "S2" in sys.implementation._machine:
+    # FeatherS2 board, connect 5/6 and 10/11
+    pin_1a = 4
+    pin_1b = 5
+    pin_2a = 10
+    pin_2b = 11
+
 uart_loopback_args = (1,)
 uart_loopback_kwargs = {"tx": pin_1a, "rx": pin_1b}
 
+pin_loopback_pins = [(pin_1a, pin_1b), (pin_2a, pin_2b)]
+adc_loopback_pins = []  # TODO
 pwm_loopback_pins = [(pin_1a, pin_1b)]
 
 counter_loopback_id = 0
