@@ -444,8 +444,6 @@ bool gc_is_locked(void) {
 }
 
 #if MICROPY_GC_SPLIT_HEAP
-static mp_state_mem_area_t *gc_get_ptr_area(const void *ptr);
-
 // Returns the area to which this arbitrary pointer belongs, or NULL if it isn't
 // allocated on the GC-managed heap. Contains "fast path" inline checks for invalid
 // data which isn't a pointer to the heap. Equivalent of VERIFY_PTR for the non-split-heap case.
@@ -460,8 +458,12 @@ static inline MP_ALWAYSINLINE mp_state_mem_area_t *gc_verify_ptr_get_area(const 
     return gc_get_ptr_area(ptr);
 }
 
-// Returns the area to which a pointer belongs. Assumes pointer is valid to a heap block.
-static mp_state_mem_area_t *gc_get_ptr_area(const void *ptr) {
+// Returns the area to which this pointer belongs, or NULL if it isn't
+// aligned on a block in the GC-managed heap.
+mp_state_mem_area_t *gc_get_ptr_area(const void *ptr) {
+    if (((uintptr_t)ptr & (BYTES_PER_BLOCK - 1)) != 0) {
+        return NULL;
+    }
     for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL; area = NEXT_AREA(area)) {
         if (ptr >= (void *)area->gc_pool_start   // must be above start of pool
             && ptr < (void *)area->gc_pool_end) {   // must be below end of pool
