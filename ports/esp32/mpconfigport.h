@@ -331,7 +331,17 @@
 
 #define MICROPY_MAKE_POINTER_CALLABLE(p) ((void *)((mp_uint_t)(p)))
 #if SOC_CPU_IDRAM_SPLIT_USING_PMP && !CONFIG_ESP_SYSTEM_PMP_IDRAM_SPLIT
-// On targets with this configuration all RAM is executable so no need for a custom commit function.
+// On targets with this configuration (C2,C5,C6,P4) all internal memory is executable (provided mapped via IRAM region)
+// and the default malloc() returns IRAM addresses by default.
+//
+// Exceptions:
+// - PSRAM on C5 & P4 which is a known issue, native code will fail to execute from heaps in PSRAM but works if heap
+//   is in internal memory
+#if CONFIG_IDF_TARGET_ESP32C2
+// - ESP32-C2. The default malloc() behaviour returns DRAM addresses unlike the other SoCs, so we need to explicitly
+//   request executable RAM.
+#define MP_PLAT_ALLOC_HEAP(size) heap_caps_malloc(size, MALLOC_CAP_EXEC)
+#endif // CONFIG_IDF_TARGET_ESP32C2
 #else
 void *esp_native_code_commit(void *, size_t, void *);
 #define MP_PLAT_COMMIT_EXEC(buf, len, reloc) esp_native_code_commit(buf, len, reloc)
