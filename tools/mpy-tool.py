@@ -25,6 +25,7 @@
 # THE SOFTWARE.
 
 import io
+import math
 import struct
 import sys
 from binascii import hexlify
@@ -346,6 +347,14 @@ class Opcode:
         self.opcode_byte = opcode_byte
         self.arg = arg
         self.extra_arg = extra_arg
+
+
+def float_to_c(f):
+    if math.isnan(f):
+        return "NAN"
+    if math.isinf(f):
+        return "INFINITY" if f > 0 else "-INFINITY"
+    return "%.16g" % f
 
 
 # This definition of a small int covers all possible targets, in the sense that every
@@ -798,8 +807,8 @@ class CompiledModule:
                 "#if MICROPY_OBJ_REPR == MICROPY_OBJ_REPR_A || MICROPY_OBJ_REPR == MICROPY_OBJ_REPR_B"
             )
             print(
-                "static const mp_obj_float_t %s = {{&mp_type_float}, (mp_float_t)%.16g};"
-                % (obj_name, obj)
+                "static const mp_obj_float_t %s = {{&mp_type_float}, (mp_float_t)%s};"
+                % (obj_name, float_to_c(obj))
             )
             print("#define %s MP_ROM_PTR(&%s)" % (macro_name, obj_name))
             print("#elif MICROPY_OBJ_REPR == MICROPY_OBJ_REPR_C")
@@ -815,8 +824,8 @@ class CompiledModule:
             return macro_name
         elif isinstance(obj, complex):
             print(
-                "static const mp_obj_complex_t %s = {{&mp_type_complex}, (mp_float_t)%.16g, (mp_float_t)%.16g};"
-                % (obj_name, obj.real, obj.imag)
+                "static const mp_obj_complex_t %s = {{&mp_type_complex}, (mp_float_t)%s, (mp_float_t)%s};"
+                % (obj_name, float_to_c(obj.real), float_to_c(obj.imag))
             )
             return "MP_ROM_PTR(&%s)" % obj_name
         elif type(obj) is tuple:
@@ -1623,6 +1632,7 @@ def freeze_mpy(firmware_qstr_idents, compiled_modules):
         print()
 
     print("#if MICROPY_PY_BUILTINS_FLOAT")
+    print("#include <math.h>")
     print("typedef struct _mp_obj_float_t {")
     print("    mp_obj_base_t base;")
     print("    mp_float_t value;")
