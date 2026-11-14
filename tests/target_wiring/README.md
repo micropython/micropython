@@ -79,3 +79,16 @@ The Encoder instance will be created using:
 
 The two elements in both `encoder_loopback_out_pins` and `encoder_loopback_in_pins` will
 be used to create individual `machine.Pin` instances.
+
+### ADC tests
+
+ADC tests require a GPIO output to be connected in loopback mode to an analog input
+pin.  The variables are:
+
+    adc_loopback_pins: list[tuple[Any, Any]]
+
+The Pin and ADC instances will be created using:
+
+    for out_pin, adc_pin in adc_loopback_pins:
+        machine.Pin(out_pin, Pin.OUT)
+        machine.ADC(Pin(adc_pin))
