@@ -30,6 +30,8 @@
 #include "system_tick.h"
 #include ALIF_CMSIS_H
 
+#define MICROPY_PLATFORM_VERSION "DFP2.2.1"
+
 #define MICROPY_BEGIN_ATOMIC_SECTION()     disable_irq()
 #define MICROPY_END_ATOMIC_SECTION(state)  enable_irq(state)
 
