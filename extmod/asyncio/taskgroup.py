@@ -232,8 +232,7 @@ class TaskGroup:
             self._base_error = exc
 
         if self._parent_task.done():
-            # Not sure if this case is possible, but we want to handle
-            # it anyways.
+            # This shouldn't be possible, but we want to handle it anyway.
             self._loop.call_exception_handler(
                 {
                     "message": "Task has errored out but its parent is already completed",
