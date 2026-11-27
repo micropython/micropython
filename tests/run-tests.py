@@ -148,6 +148,8 @@ platform_tests_to_skip = {
         "extmod/time_time_ns.py",  # RA fsp rtc function doesn't support nano sec info
     ),
     "rp2": (
+        # Skip tests that require IEEE compliance not provided (e.g., subnormal values)
+        "float/float2int_subnormal.py",
         # Skip thread tests that require more that 2 threads.
         "thread/stress_heap.py",
         "thread/thread_lock2.py",
