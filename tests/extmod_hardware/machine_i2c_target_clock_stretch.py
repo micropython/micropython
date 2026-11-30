@@ -16,42 +16,18 @@ except ImportError:
 
 import unittest
 
+ADDR = 67
+
+from target_wiring import (
+    i2c_loopback_controller_kwargs,
+    i2c_loopback_target_args,
+    i2c_loopback_target_kwargs,
+)
+
 print("SKIP")
 raise SystemExit
 
 fail_because_this_test_crashes_pybd_sf2
-
-ADDR = 67
-
-# Configure pins based on the target.
-if sys.platform == "alif" and sys.implementation._build == "ALIF_ENSEMBLE":
-    args_controller = {"scl": "P1_1", "sda": "P1_0"}
-    args_target = (0,)
-elif sys.platform == "rp2":
-    args_controller = {"scl": 5, "sda": 4}
-    args_target = (1,)
-elif sys.platform == "pyboard":
-    if sys.implementation._build == "NUCLEO_WB55":
-        args_controller = {"scl": "B8", "sda": "B9"}
-        args_target = (3,)
-    else:
-        args_controller = {"scl": "X1", "sda": "X2"}
-        args_target = ("X",)
-elif sys.platform == "zephyr":
-    if "zephyr-nucleo_wb55rg" in sys.implementation._machine:
-        # PB8=I2C1_SCL, PB9=I2C1_SDA (on Arduino header D15/D14)
-        # PC0=I2C3_SCL, PC1=I2C3_SDA (on Arduino header A0/A1)
-        args_controller = {"scl": Pin(("gpiob", 8)), "sda": Pin(("gpiob", 9))}
-        args_target = ("i2c3",)
-    elif "zephyr-rpi_pico" in sys.implementation._machine:
-        args_controller = {"scl": Pin(("gpio0", 5)), "sda": Pin(("gpio0", 4))}
-        args_target = ("i2c1",)
-    else:
-        print("Please add support for this test on this zephyr platform.")
-        raise SystemExit
-else:
-    print("Please add support for this test on this platform.")
-    raise SystemExit
 
 
 class SoftI2C:
@@ -271,14 +247,18 @@ class TestIRQ(unittest.TestCase):
     def setUpClass(cls):
         cls.events = [0] * 64
         cls.num_events = 0
-        cls.i2c = SoftI2C(**args_controller)
-        cls.i2c_target = I2CTarget(*args_target, addr=ADDR)
+        cls.i2c = SoftI2C(**i2c_loopback_controller_kwargs)
+        cls.i2c_target = I2CTarget(
+            *i2c_loopback_target_args, **i2c_loopback_target_kwargs, addr=ADDR
+        )
         cls.i2c_target.irq(
             TestIRQ.irq_handler,
-            I2CTarget.IRQ_ADDR_MATCH
+            I2CTarget.IRQ_ADDR_MATCH_READ
+            | I2CTarget.IRQ_ADDR_MATCH_WRITE
             | I2CTarget.IRQ_WRITE_REQ
             | I2CTarget.IRQ_READ_REQ
-            | I2CTarget.IRQ_END,
+            | I2CTarget.IRQ_END_READ
+            | I2CTarget.IRQ_END_WRITE,
             hard=True,
         )
 
@@ -292,8 +272,8 @@ class TestIRQ(unittest.TestCase):
         self.assertEqual(
             self.events[: self.num_events],
             [
-                I2CTarget.IRQ_ADDR_MATCH,
-                I2CTarget.IRQ_END,
+                I2CTarget.IRQ_ADDR_MATCH_WRITE,
+                I2CTarget.IRQ_END_WRITE,
             ],
         )
 
@@ -305,14 +285,14 @@ class TestIRQ(unittest.TestCase):
         self.assertEqual(
             self.events[: self.num_events],
             [
-                I2CTarget.IRQ_ADDR_MATCH,
+                I2CTarget.IRQ_ADDR_MATCH_WRITE,
                 I2CTarget.IRQ_WRITE_REQ,
                 ord(b"X"),
                 I2CTarget.IRQ_WRITE_REQ,
                 ord(b"Y"),
                 I2CTarget.IRQ_WRITE_REQ,
                 ord(b"Z"),
-                I2CTarget.IRQ_END,
+                I2CTarget.IRQ_END_WRITE,
             ],
         )
 
@@ -324,11 +304,11 @@ class TestIRQ(unittest.TestCase):
         self.assertEqual(
             self.events[: self.num_events],
             [
-                I2CTarget.IRQ_ADDR_MATCH,
+                I2CTarget.IRQ_ADDR_MATCH_READ,
                 I2CTarget.IRQ_READ_REQ,
                 I2CTarget.IRQ_READ_REQ,
                 I2CTarget.IRQ_READ_REQ,
-                I2CTarget.IRQ_END,
+                I2CTarget.IRQ_END_READ,
             ],
         )
 
@@ -341,13 +321,13 @@ class TestIRQ(unittest.TestCase):
         self.assertEqual(
             self.events[: self.num_events],
             [
-                I2CTarget.IRQ_ADDR_MATCH,
+                I2CTarget.IRQ_ADDR_MATCH_WRITE,
                 I2CTarget.IRQ_WRITE_REQ,
                 ord(b"X"),
-                I2CTarget.IRQ_ADDR_MATCH,
+                I2CTarget.IRQ_ADDR_MATCH_READ,
                 I2CTarget.IRQ_READ_REQ,
                 I2CTarget.IRQ_READ_REQ,
-                I2CTarget.IRQ_END,
+                I2CTarget.IRQ_END_READ,
             ],
         )
 
@@ -359,7 +339,7 @@ class TestIRQ(unittest.TestCase):
         self.assertEqual(
             self.events[: self.num_events],
             [
-                I2CTarget.IRQ_ADDR_MATCH,
+                I2CTarget.IRQ_ADDR_MATCH_WRITE,
                 I2CTarget.IRQ_WRITE_REQ,
                 ord(b"0"),
                 I2CTarget.IRQ_WRITE_REQ,
@@ -376,7 +356,7 @@ class TestIRQ(unittest.TestCase):
                 ord(b"6"),
                 I2CTarget.IRQ_WRITE_REQ,
                 ord(b"7"),
-                I2CTarget.IRQ_END,
+                I2CTarget.IRQ_END_WRITE,
             ],
         )
 
