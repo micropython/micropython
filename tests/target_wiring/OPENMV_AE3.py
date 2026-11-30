@@ -28,8 +28,9 @@ uart_loopback_kwargs = {}
 
 spi_standalone_args_list = [(0,)]
 
-i2c_args_controller = {"scl": "P2", "sda": "P3"}
-i2c_args_target = (2,)  # on pins P0/P1
+i2c_loopback_controller_kwargs = {"scl": "P2", "sda": "P3"}
+i2c_loopback_target_args = (2,)  # on pins P0/P1
+i2c_loopback_target_kwargs = {}
 
 # CAN args assume no connection for single device tests
 can_args = (1,)
