@@ -41,15 +41,24 @@ static void ospi_xip_enable(ospi_flash_cfg_t *ospi_cfg) {
 
 // Delay the data and output-enable lines relative to SCLK. This is needed
 // in DDR mode on parts where the drive edge cannot be adjusted at the
-// selected frequency (e.g. a baud divider of 2).
-void ospi_set_tx_delay_ext(ospi_flash_cfg_t *ospi_cfg) {
-    #if SOC_FEAT_AES_OSPI_SIGNALS_DELAY && defined(OSPI_XIP_TXD_DELAY)
+// selected frequency (e.g. a baud divider of 2). The received data lines
+// can also be delayed individually, to align them with the read strobe.
+void ospi_set_delays_ext(ospi_flash_cfg_t *ospi_cfg) {
+    #if SOC_FEAT_AES_OSPI_SIGNALS_DELAY
     AES_Type *aes = (AES_Type *)ospi_cfg->aes_regs;
+    #if defined(OSPI_XIP_TXD_DELAY)
     uint32_t delay = OSPI_XIP_TXD_DELAY * 0x01010101U;
     aes->AES_TXD_DELAY_0 = delay;
     aes->AES_TXD_DELAY_1 = delay;
     aes->AES_SSI_OE_N_DELAY_0 = delay;
     aes->AES_SSI_OE_N_DELAY_1 = delay;
+    #endif
+    #if defined(OSPI_XIP_RXD_DELAY)
+    // One byte per data line, D0 in the lowest byte of each register.
+    static const uint8_t rxd_delay[8] = OSPI_XIP_RXD_DELAY;
+    aes->AES_RXD_DELAY_0 = rxd_delay[0] | rxd_delay[1] << 8 | rxd_delay[2] << 16 | rxd_delay[3] << 24;
+    aes->AES_RXD_DELAY_1 = rxd_delay[4] | rxd_delay[5] << 8 | rxd_delay[6] << 16 | rxd_delay[7] << 24;
+    #endif
     #endif
 }
 
