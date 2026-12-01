@@ -316,6 +316,12 @@ mode. On ESP32, you cannot select WPA2 only.
 Please note that this release does not implement WPA3 Enterprise 192-bit mode
 for reasons described in `eduroam and Wi-Fi CERTIFIED WPA3 Security <https://eduroam.org/eduroam-and-wpa3/>`_.
 
+.. note:: Due to a limitation of the underlying platform, if EAP authentication
+          fails then the result of `WLAN.status()` will be ``STAT_IDLE`` and
+          there is no programmatic way to obtain more information. For
+          interactive debugging, it may be useful to use `esp.osdebug()` to
+          display additional log output.
+
 EAP-PWD parameters
 ~~~~~~~~~~~~~~~~~~
 
