@@ -35,6 +35,7 @@
     .octal_mode = OSPI_FLASH_OCTAL_MODE_DDD, \
     .rxds = true, \
     .bswap16 = true, \
+    .cont_xfer = true, \
     .inst_len = OSPI_INST_L_16bit, \
     .xip_data_len = OSPI_DATA_L_16bit, \
     .read_sr = 0x05fa, \
@@ -53,6 +54,7 @@
     .octal_mode = OSPI_FLASH_OCTAL_MODE_DDD, \
     .rxds = false, \
     .bswap16 = false, \
+    .cont_xfer = true, \
     .inst_len = OSPI_INST_L_8bit, \
     .xip_data_len = OSPI_DATA_L_8bit, \
     .read_sr = 0x05, \
@@ -71,6 +73,7 @@
     .octal_mode = OSPI_FLASH_OCTAL_MODE_DDD, \
     .rxds = false, \
     .bswap16 = false, \
+    .cont_xfer = true, \
     .inst_len = OSPI_INST_L_8bit, \
     .xip_data_len = OSPI_DATA_L_8bit, \
     .read_sr = 0x05, \
