@@ -216,7 +216,7 @@ static inline uint32_t ospi_xip_ctrlr0(uint32_t data_len) {
            | (data_len << CTRLR0_DFS_OFFSET);
 }
 
-void ospi_xip_enter_ext(ospi_flash_cfg_t *ospi_cfg, uint32_t inst_len, uint32_t data_len, uint16_t incr_command, uint16_t wrap_command, uint16_t read_dummy_cycles) {
+void ospi_xip_enter_ext(ospi_flash_cfg_t *ospi_cfg, bool cont_xfer, uint32_t inst_len, uint32_t data_len, uint16_t incr_command, uint16_t wrap_command, uint16_t read_dummy_cycles) {
     spi_disable(ospi_cfg);
 
     ospi_writel(ospi_cfg, ctrlr0, ospi_xip_ctrlr0(data_len));
@@ -231,7 +231,7 @@ void ospi_xip_enter_ext(ospi_flash_cfg_t *ospi_cfg, uint32_t inst_len, uint32_t 
         | (ospi_cfg->ddr_en << XIP_CTRL_DDR_EN_OFFSET)
         | (0x1 << XIP_CTRL_RXDS_EN_OFFSET)
         | (0x1 << XIP_CTRL_INST_EN_OFFSET)
-        | (0x1 << XIP_CTRL_CONT_XFER_EN_OFFSET)
+        | (cont_xfer << XIP_CTRL_CONT_XFER_EN_OFFSET)
         | (0x0 << XIP_CTRL_HYPERBUS_EN_OFFSET)
         | (0x1 << XIP_CTRL_RXDS_SIG_EN)
         | (0x0 << XIP_CTRL_XIP_MBL_OFFSET)
