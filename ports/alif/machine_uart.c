@@ -444,9 +444,9 @@ static mp_int_t mp_machine_uart_any(machine_uart_obj_t *self) {
     return mp_uart_rx_any(self->uart_id);
 }
 
-// Since uart.write() waits up to the last byte, uart.txdone() always returns True.
+// Return true when the FIFO and TX output buffer are empty.
 static bool mp_machine_uart_txdone(machine_uart_obj_t *self) {
-    return !!mp_uart_tx_any(self->uart_id);
+    return mp_uart_tx_any(self->uart_id) == 0;
 }
 
 // Change the trigger for the UART IRQ.
