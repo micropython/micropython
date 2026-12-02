@@ -39,7 +39,6 @@
     (1 + ((data_bits) + 5) + ((parity) != UART_PARITY_NONE) + ((stop_bits) + 1))
 
 typedef struct _uart_state_t {
-    UART_TRANSFER_STATUS status;
     uint32_t baudrate;
     uint32_t bits_per_char;
     ringbuf_t *rx_ringbuf;
@@ -111,7 +110,6 @@ void mp_uart_init(unsigned int uart_id, uint32_t baudrate,
     uart_set_rx_trigger(uart, UART_RX_FIFO_QUARTER_FULL);
 
     // Initialise the state.
-    state->status = UART_TRANSFER_STATUS_NONE;
     state->baudrate = baudrate;
     state->bits_per_char = CALCULATE_BITS_PER_CHAR(data_bits, parity, stop_bits);
     state->rx_ringbuf = rx_ringbuf;
@@ -220,9 +218,13 @@ void mp_uart_tx_data_blocking(unsigned int uart_id, const uint8_t *src, size_t l
 void mp_uart_tx_data(unsigned int uart_id, const uint8_t *src, size_t len) {
     UART_Type *uart = uart_periph[uart_id];
 
+    // The TX IRQ may still be enabled from a previous transfer.  Disable it now to make
+    // the below state update atomic, and also trigger UART_IIR_TRANSMIT_HOLDING_REG_EMPTY
+    // when the IRQ is re-enabled.
+    uart_disable_tx_irq(uart);
+
     // Configure transmission, to be handled by IRQ.
-    uart_state_t *state = &uart_state[uart_id];
-    state->status = UART_TRANSFER_STATUS_NONE;
+    volatile uart_state_t *state = &uart_state[uart_id];
     state->tx_src = src;
     state->tx_src_max = src + len;
 
@@ -232,15 +234,15 @@ void mp_uart_tx_data(unsigned int uart_id, const uint8_t *src, size_t len) {
     // Wait for transfer to complete.
     const uint32_t total_timeout_ms = 100 * len;
     uint32_t start = mp_hal_ticks_ms();
-    while (state->status == UART_TRANSFER_STATUS_NONE) {
+    while (state->tx_src < state->tx_src_max) {
         if (mp_hal_ticks_ms() - start > total_timeout_ms) {
+            // Timeout.  Invalidate the TX buffer pointers (atomically) because they
+            // might not live beyond this function call.
+            state->tx_src_max = state->tx_src;
             break;
         }
         mp_event_wait_indefinite();
     }
-
-    // Disable TX IRQ.
-    uart_disable_tx_irq(uart);
 }
 
 static void mp_uart_irq_handler(unsigned int uart_id) {
@@ -253,7 +255,7 @@ static void mp_uart_irq_handler(unsigned int uart_id) {
         case UART_IIR_RECEIVER_LINE_STATUS: {
             uint32_t lsr = uart->UART_LSR;
             if (lsr & (UART_LSR_RECEIVER_FIFO_ERR | UART_LSR_OVERRUN_ERR)) {
-                state->status = UART_TRANSFER_STATUS_ERROR;
+                // RX error.
             }
             break;
         }
@@ -293,16 +295,17 @@ static void mp_uart_irq_handler(unsigned int uart_id) {
         }
 
         case UART_IIR_TRANSMIT_HOLDING_REG_EMPTY:
-            while (uart->UART_USR & UART_USR_TRANSMIT_FIFO_NOT_FULL) {
-                if (state->tx_src < state->tx_src_max) {
-                    uart->UART_THR = *state->tx_src++;
-                } else {
-                    uart_disable_tx_irq(uart);
-                    state->status = UART_TRANSFER_STATUS_SEND_COMPLETE;
-                    if (state->irq_callback != NULL && state->irq_trigger & MP_UART_IRQ_TXIDLE) {
-                        state->irq_callback(uart_id, MP_UART_IRQ_TXIDLE);
-                    }
-                    break;
+            // Fill the hardware FIFO from the TX buffer.
+            while (uart->UART_USR & UART_USR_TRANSMIT_FIFO_NOT_FULL && state->tx_src < state->tx_src_max) {
+                uart->UART_THR = *state->tx_src++;
+            }
+
+            // Handle end of transmit (if the FIFO is not yet empty the we'll get another IRQ when it is).
+            if (state->tx_src >= state->tx_src_max && uart->UART_TFL == 0) {
+                // Hardware FIFO is empty, the transmit is complete.
+                uart_disable_tx_irq(uart);
+                if (state->irq_callback != NULL && state->irq_trigger & MP_UART_IRQ_TXIDLE) {
+                    state->irq_callback(uart_id, MP_UART_IRQ_TXIDLE);
                 }
             }
             break;
