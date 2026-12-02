@@ -69,7 +69,7 @@ Constructors
 Methods
 -------
 
-.. method:: USBDevice.config(desc_dev, desc_cfg, desc_strs=None, open_itf_cb=None, reset_cb=None, control_xfer_cb=None, xfer_cb=None)
+.. method:: USBDevice.config(desc_dev, desc_cfg, desc_strs, open_itf_cb=None, reset_cb=None, control_xfer_cb=None, xfer_cb=None, *, vendor_control=False)
 
     Configures the ``USBDevice`` singleton object with the USB runtime device
     state and callback functions:
@@ -120,6 +120,15 @@ Methods
     - ``control_xfer_cb`` - This callback is called one or more times
       for each USB control transfer (device Endpoint 0). It takes two
       arguments.
+
+      If ``vendor_control`` is true, TinyUSB forwards vendor requests for any
+      recipient to this callback while the runtime USB device is active,
+      including requests addressed to built-in interfaces. The callback must
+      reject vendor requests it does not handle. It can inspect
+      ``bmRequestType`` and ``wIndex`` to determine the recipient and target.
+      By default vendor requests are rejected. Other requests are routed
+      according to TinyUSB's handling and interface or endpoint ownership;
+      some standard requests are also forwarded.
 
       The first argument is the control transfer stage. It is one of:
 

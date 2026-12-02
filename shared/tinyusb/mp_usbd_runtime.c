@@ -158,10 +158,6 @@ const char *mp_usbd_runtime_string_cb(uint8_t index) {
     return NULL;
 }
 
-bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
-    return false; // Currently no support for Vendor control transfers on the Python side
-}
-
 // Generic "runtime device" TinyUSB class driver, delegates everything to Python callbacks
 
 static void runtime_dev_init(void) {
@@ -172,6 +168,7 @@ static void runtime_dev_reset(uint8_t rhport) {
     if (!usbd) {
         return;
     }
+    usbd->vendor_control_xfer_cb = MP_OBJ_NULL;
 
     for (int epnum = 0; epnum < CFG_TUD_ENDPPOINT_MAX; epnum++) {
         for (int dir = 0; dir < 2; dir++) {
@@ -300,7 +297,7 @@ static uint16_t runtime_dev_open(uint8_t rhport, tusb_desc_interface_t const *it
     return claim_len;
 }
 
-static bool runtime_dev_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
+static bool runtime_dev_control_xfer(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request, mp_obj_t callback) {
     mp_obj_t cb_res = mp_const_false;
     mp_obj_usb_device_t *usbd = MP_OBJ_TO_PTR(MP_STATE_VM(usbd));
     tusb_dir_t dir = request->bmRequestType_bit.direction;
@@ -311,14 +308,14 @@ static bool runtime_dev_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_cont
         return false;
     }
 
-    if (mp_obj_is_callable(usbd->control_xfer_cb)) {
+    if (mp_obj_is_callable(callback)) {
         usbd->control_data->items = (void *)request;
         usbd->control_data->len = sizeof(tusb_control_request_t);
         mp_obj_t args[] = {
             mp_obj_new_int(stage),
             MP_OBJ_FROM_PTR(usbd->control_data),
         };
-        cb_res = usbd_callback_function_n(usbd->control_xfer_cb, MP_ARRAY_SIZE(args), args);
+        cb_res = usbd_callback_function_n(callback, MP_ARRAY_SIZE(args), args);
         usbd->control_data->items = NULL;
         usbd->control_data->len = 0;
 
@@ -353,6 +350,33 @@ static bool runtime_dev_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_cont
         }
     }
 
+    return result;
+}
+
+static bool runtime_dev_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
+    mp_obj_usb_device_t *usbd = MP_OBJ_TO_PTR(MP_STATE_VM(usbd));
+    return usbd && runtime_dev_control_xfer(rhport, stage, request, usbd->control_xfer_cb);
+}
+
+bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
+    mp_obj_usb_device_t *usbd = MP_OBJ_TO_PTR(MP_STATE_VM(usbd));
+    if (!usbd) {
+        return false;
+    }
+    if (stage == CONTROL_STAGE_SETUP) {
+        // SETUP supersedes any previous transfer; later stages use its callback
+        // even if config() changes the forwarding option or callback meanwhile.
+        usbd->vendor_control_xfer_cb = usbd->active && usbd->vendor_control
+            ? usbd->control_xfer_cb : MP_OBJ_NULL;
+    }
+    mp_obj_t callback = usbd->vendor_control_xfer_cb;
+    if (callback == MP_OBJ_NULL) {
+        return false;
+    }
+    bool result = runtime_dev_control_xfer(rhport, stage, request, callback);
+    if (!result || stage == CONTROL_STAGE_ACK) {
+        usbd->vendor_control_xfer_cb = MP_OBJ_NULL;
+    }
     return result;
 }
 
@@ -492,6 +516,9 @@ static void mp_usbd_disconnect(mp_obj_usb_device_t *usbd) {
 
     bool was_connected = tud_connected();
     tud_disconnect();
+    if (usbd) {
+        usbd->vendor_control_xfer_cb = MP_OBJ_NULL;
+    }
     if (was_connected) {
         // Need to ensure a long enough delay before TinyUSB re-connects that
         // the host triggers a bus reset. This may happen anyway, but delaying here
