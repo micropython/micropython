@@ -935,9 +935,14 @@ static mp_obj_t wiznet5k_make_new(const mp_obj_type_t *type, size_t n_args, size
     wiznet5k_obj.netif.flags = 0;
     #endif
 
-    #ifdef MICROPY_HW_WIZNET_SPI_ID
+    #if defined(MICROPY_HW_WIZNET_SPI_ID) || defined(MICROPY_HW_WIZNET_SPI_MAKE_NEW)
     // Allow auto-configuration of SPI if defined for board and no args passed
     if (n_args == 0 && n_kw == 0) {
+        #ifdef MICROPY_HW_WIZNET_SPI_MAKE_NEW
+        // The board builds the bus itself, eg because the chip is wired to
+        // pins no SPI peripheral can use.
+        spi = MP_OBJ_TO_PTR(MICROPY_HW_WIZNET_SPI_MAKE_NEW());
+        #else
         // Initialize SPI.
         mp_obj_t spi_obj = MP_OBJ_NEW_SMALL_INT(MICROPY_HW_WIZNET_SPI_SCK);
         mp_obj_t miso_obj = MP_OBJ_NEW_SMALL_INT(MICROPY_HW_WIZNET_SPI_MISO);
@@ -950,6 +955,7 @@ static mp_obj_t wiznet5k_make_new(const mp_obj_type_t *type, size_t n_args, size
             MP_ROM_QSTR(MP_QSTR_mosi), mp_pin_make_new(NULL, 1, 0, &mosi_obj),
         };
         spi = MP_OBJ_TO_PTR(MP_OBJ_TYPE_GET_SLOT(&machine_spi_type, make_new)((mp_obj_t)&machine_spi_type, 2, 3, args));
+        #endif
 
         cs = mp_hal_get_pin_obj(mp_pin_make_new(NULL, 1, 0, (mp_obj_t[]) {MP_OBJ_NEW_SMALL_INT(MICROPY_HW_WIZNET_PIN_CS)}));
         rst = mp_hal_get_pin_obj(mp_pin_make_new(NULL, 1, 0, (mp_obj_t[]) {MP_OBJ_NEW_SMALL_INT(MICROPY_HW_WIZNET_PIN_RST)}));
