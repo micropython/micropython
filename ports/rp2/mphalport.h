@@ -213,6 +213,13 @@ void mp_hal_pin_interrupt(mp_hal_pin_obj_t pin, mp_obj_t handler, mp_uint_t trig
 
 mp_obj_base_t *mp_hal_get_spi_obj(mp_obj_t spi_in);
 
+#if MICROPY_PY_MACHINE_PIOSPI
+// Create a machine.PIOSPI from C, eg for a board whose device is wired to pins
+// no SPI peripheral can use.  width is 1 for full duplex on mosi/miso, or 2 or
+// 4 for that many data lines starting at mosi, when miso is ignored.
+mp_obj_t machine_pio_spi_new(uint32_t baudrate, unsigned int sck, unsigned int mosi, unsigned int miso, unsigned int width);
+#endif
+
 enum {
     MP_HAL_MAC_WLAN0 = 0,
     MP_HAL_MAC_BDADDR,
