@@ -64,6 +64,30 @@
 #define PCNT_EVT_L_LIM   (1 << 3)
 #define PCNT_EVT_H_LIM   (1 << 4)
 
+// The soc_caps.h names for the PCNT unit and channel counts moved around
+// between IDF versions: v5 defines SOC_PCNT_UNITS_PER_GROUP and
+// SOC_PCNT_CHANNELS_PER_UNIT, v6.0/6.1 define PCNT_LL_UNITS_PER_INST and
+// PCNT_LL_CHANS_PER_UNIT in hal/pcnt_ll.h, and v6.2 renamed the soc_caps.h
+// macros again to _SOC_CAPS_PCNT_UNITS_PER_INST/_SOC_CAPS_PCNT_CHANS_PER_UNIT.
+// Alias to the v5 names, used to validate the user-supplied unit id and
+// channel argument.
+#ifndef SOC_PCNT_UNITS_PER_GROUP
+#ifdef _SOC_CAPS_PCNT_UNITS_PER_INST
+#define SOC_PCNT_UNITS_PER_GROUP _SOC_CAPS_PCNT_UNITS_PER_INST
+#else
+#include "hal/pcnt_ll.h"
+#define SOC_PCNT_UNITS_PER_GROUP PCNT_LL_GET(UNITS_PER_INST)
+#endif
+#endif
+
+#ifndef SOC_PCNT_CHANNELS_PER_UNIT
+#ifdef _SOC_CAPS_PCNT_CHANS_PER_UNIT
+#define SOC_PCNT_CHANNELS_PER_UNIT _SOC_CAPS_PCNT_CHANS_PER_UNIT
+#else
+#define SOC_PCNT_CHANNELS_PER_UNIT PCNT_LL_GET(CHANS_PER_UNIT)
+#endif
+#endif
+
 #define PCNT_PIN_NOT_USED (-1)
 #define PCNT_THRESHOLD_UNSET (INT_MIN)
 
