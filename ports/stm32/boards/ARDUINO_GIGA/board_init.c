@@ -35,6 +35,22 @@ void GIGA_board_startup(void) {
 void GIGA_board_early_init(void) {
     HAL_InitTick(0);
 
+    // A Giga can leave the factory with the BCM4 option bit set. The Cortex-M4 then boots
+    // at reset from its boot address (0x08100000), which is inside this firmware's text,
+    // and runs whatever M7 code is there. The bit also stops remoteproc from starting the
+    // M4 (see mp_openamp_remoteproc_start). Clear it, then reset so that this boot runs
+    // without the M4 too. Only reset once the bit reads clear, so a failed write can't
+    // loop. This happens once per board.
+    if (FLASH->OPTSR_CUR & FLASH_OPTSR_BCM4) {
+        HAL_FLASH_OB_Unlock();
+        FLASH->OPTSR_PRG &= ~FLASH_OPTSR_BCM4;
+        HAL_FLASH_OB_Launch();
+        HAL_FLASH_OB_Lock();
+        if (!(FLASH->OPTSR_CUR & FLASH_OPTSR_BCM4)) {
+            NVIC_SystemReset();
+        }
+    }
+
     // The following pins need to be configured at this point to fix an
     // issue with some boards that have an older QSPI flash part revision.
     mp_hal_pin_config(pin_D13, MP_HAL_PIN_MODE_ANALOG, MP_HAL_PIN_PULL_NONE, 0);
