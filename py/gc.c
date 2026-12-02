@@ -95,6 +95,23 @@
 #define BLOCK_FROM_PTR(area, ptr) (((byte *)(ptr) - area->gc_pool_start) / BYTES_PER_BLOCK)
 #define PTR_FROM_BLOCK(area, block) (((block) * BYTES_PER_BLOCK + (uintptr_t)area->gc_pool_start))
 
+// The allocation table is scanned a 32-bit word (16 blocks) at a time. Words
+// are byte-swapped on big-endian hosts so field 2k is block 16w + k.
+typedef uint32_t gc_word_t;
+#define GC_ATB_BLOCKS_PER_WORD (16)
+#define GC_ATB_LOW_BITS ((gc_word_t)0x55555555) // bit 0 of every 2-bit field
+#define GC_ATB_ALL_TAIL ((gc_word_t)0xaaaaaaaa) // every field is AT_TAIL
+
+// Keep a loop rolled: -O3 would fully unroll loops over a word's fields.
+#if defined(__clang__) || (defined(__GNUC__) && __GNUC__ >= 8)
+#define GC_LOOP_NO_UNROLL _Pragma("GCC unroll 1")
+#else
+#define GC_LOOP_NO_UNROLL
+#endif
+
+// The ATB is padded up to a whole gc_word_t so it can be scanned a word at a time.
+#define ALLOC_TABLE_WORD_PAD_BYTES (sizeof(gc_word_t) - 1)
+
 // After the ATB, there must be a byte filled with AT_FREE so that gc_mark_tree
 // cannot erroneously conclude that a block extends past the end of the GC heap
 // due to bit patterns in the FTB (or first block, if finalizers are disabled)
@@ -160,9 +177,13 @@ static void gc_setup_area(mp_state_mem_area_t *area, void *start, void *end) {
     //     S = A * BLOCKS_PER_ATB / BLOCKS_PER_STB
     //     P = A * BLOCKS_PER_ATB * BYTES_PER_BLOCK
     // => T = A * (1 + BLOCKS_PER_ATB / BLOCKS_PER_FTB + BLOCKS_PER_ATB / BLOCKS_PER_WTB + BLOCKS_PER_ATB / BLOCKS_PER_STB + BLOCKS_PER_ATB * BYTES_PER_BLOCK)
+
+    // Align the allocation table so its words can be read directly (unaligned
+    // word access faults on Cortex-M0).
+    start = (void *)(((uintptr_t)start + sizeof(gc_word_t) - 1) & ~(uintptr_t)(sizeof(gc_word_t) - 1));
     size_t total_byte_len = (byte *)end - (byte *)start;
     #if MICROPY_ENABLE_FINALISER || MICROPY_PY_WEAKREF || MICROPY_GC_ENABLE_CONTAINS_NO_GC_POINTERS
-    area->gc_alloc_table_byte_len = (total_byte_len - ALLOC_TABLE_GAP_BYTE
+    area->gc_alloc_table_byte_len = (total_byte_len - ALLOC_TABLE_GAP_BYTE - ALLOC_TABLE_WORD_PAD_BYTES
         #if MICROPY_ENABLE_FINALISER
         - 1
         #endif
@@ -188,13 +209,18 @@ static void gc_setup_area(mp_state_mem_area_t *area, void *start, void *end) {
             + MP_BITS_PER_BYTE * BLOCKS_PER_ATB * BYTES_PER_BLOCK
             );
     #else
-    area->gc_alloc_table_byte_len = (total_byte_len - ALLOC_TABLE_GAP_BYTE) / (1 + MP_BITS_PER_BYTE / 2 * BYTES_PER_BLOCK);
+    area->gc_alloc_table_byte_len = (total_byte_len - ALLOC_TABLE_GAP_BYTE - ALLOC_TABLE_WORD_PAD_BYTES) / (1 + MP_BITS_PER_BYTE / 2 * BYTES_PER_BLOCK);
     #endif
+
+    // Pad the table with free entries up to a whole number of scan words, so
+    // the sweep/mark scans never see a partial trailing word. The padding maps
+    // to no blocks and is never allocated.
+    size_t alloc_table_padded_byte_len = (area->gc_alloc_table_byte_len + ALLOC_TABLE_WORD_PAD_BYTES) & ~ALLOC_TABLE_WORD_PAD_BYTES;
 
     area->gc_alloc_table_start = (byte *)start;
 
     // Allocate FTB and WTB blocks if they are enabled.
-    byte *next_table = area->gc_alloc_table_start + area->gc_alloc_table_byte_len + ALLOC_TABLE_GAP_BYTE;
+    byte *next_table = area->gc_alloc_table_start + alloc_table_padded_byte_len + ALLOC_TABLE_GAP_BYTE;
     (void)next_table;
     #if MICROPY_ENABLE_FINALISER
     size_t gc_finaliser_table_byte_len = (area->gc_alloc_table_byte_len * BLOCKS_PER_ATB + BLOCKS_PER_FTB - 1) / BLOCKS_PER_FTB;
@@ -220,7 +246,7 @@ static void gc_setup_area(mp_state_mem_area_t *area, void *start, void *end) {
 
     // Clear ATB's, and FTB's and WTB's if they are enabled.
     memset(area->gc_alloc_table_start, 0,
-        area->gc_alloc_table_byte_len + ALLOC_TABLE_GAP_BYTE
+        alloc_table_padded_byte_len + ALLOC_TABLE_GAP_BYTE
         #if MICROPY_ENABLE_FINALISER
         + gc_finaliser_table_byte_len
         #endif
@@ -668,12 +694,19 @@ static void gc_deal_with_stack_overflow(void) {
     while (MP_STATE_MEM(gc_stack_overflow)) {
         MP_STATE_MEM(gc_stack_overflow) = 0;
 
-        // scan entire memory looking for blocks which have been marked but not their children
+        // Scan the whole heap for marked heads whose children weren't fully
+        // traced. A MARK field is 0b11, so both bits set: find them a word at a
+        // time and ctz to each, rather than testing every block.
         for (mp_state_mem_area_t *area = &MP_STATE_MEM(area); area != NULL; area = NEXT_AREA(area)) {
-            for (size_t block = 0; block < area->gc_alloc_table_byte_len * BLOCKS_PER_ATB; block++) {
-                MICROPY_GC_HOOK_LOOP(block);
-                // trace (again) if mark bit set
-                if (ATB_GET_KIND(area, block) == AT_MARK) {
+            const gc_word_t *atb = (const gc_word_t *)(const void *)area->gc_alloc_table_start;
+            size_t total_words = (area->gc_alloc_table_byte_len + ALLOC_TABLE_WORD_PAD_BYTES) / sizeof(gc_word_t);
+            for (size_t w = 0; w < total_words; w++) {
+                MICROPY_GC_HOOK_LOOP(w);
+                gc_word_t aw = MP_LE32TOH(atb[w]);
+                gc_word_t marked = aw & (aw >> 1) & GC_ATB_LOW_BITS;
+                while (marked) {
+                    size_t block = w * GC_ATB_BLOCKS_PER_WORD + mp_ctz(marked) / 2;
+                    marked &= marked - 1; // clear lowest set bit
                     #if MICROPY_GC_SPLIT_HEAP
                     gc_mark_subtree(area, block);
                     #else
@@ -764,34 +797,66 @@ static void gc_sweep_free_blocks(void) {
         size_t last_used_block = 0;
         assert(area->gc_last_used_block < area->gc_alloc_table_byte_len * BLOCKS_PER_ATB);
 
-        for (size_t block = 0; block <= area->gc_last_used_block; block++) {
-            MICROPY_GC_HOOK_LOOP(block);
-            switch (ATB_GET_KIND(area, block)) {
-                case AT_HEAD:
-                    free_tail = 1;
-                    DEBUG_printf("gc_sweep_free_blocks(%p)\n", (void *)PTR_FROM_BLOCK(area, block));
-                    #if MICROPY_PY_GC_COLLECT_RETVAL
-                    MP_STATE_MEM(gc_collected)++;
+        // Sweep a word (16 blocks) at a time: all-free and all-tail words in one
+        // step, mixed words field by field in a register.
+        gc_word_t *atb = (gc_word_t *)(void *)area->gc_alloc_table_start;
+        size_t last_word = area->gc_last_used_block / GC_ATB_BLOCKS_PER_WORD;
+
+        for (size_t w = 0; w <= last_word; w++) {
+            MICROPY_GC_HOOK_LOOP(w);
+            gc_word_t aw = MP_LE32TOH(atb[w]);
+
+            if (aw == 0) {
+                continue;
+            }
+            if (aw == GC_ATB_ALL_TAIL) {
+                if (free_tail) {
+                    atb[w] = 0;
+                    #if CLEAR_ON_SWEEP
+                    memset((void *)PTR_FROM_BLOCK(area, w * GC_ATB_BLOCKS_PER_WORD), 0, GC_ATB_BLOCKS_PER_WORD * BYTES_PER_BLOCK);
                     #endif
-                    // fall through to free the head
-                    MP_FALLTHROUGH
+                } else {
+                    last_used_block = w * GC_ATB_BLOCKS_PER_WORD + GC_ATB_BLOCKS_PER_WORD - 1;
+                }
+                continue;
+            }
 
-                case AT_TAIL:
-                    if (free_tail) {
-                        ATB_ANY_TO_FREE(area, block);
-                        #if CLEAR_ON_SWEEP
-                        memset((void *)PTR_FROM_BLOCK(area, block), 0, BYTES_PER_BLOCK);
+            gc_word_t new_w = aw;
+            GC_LOOP_NO_UNROLL
+            for (size_t k = 0; k < GC_ATB_BLOCKS_PER_WORD; k++) {
+                size_t sh = 2 * k;
+                switch ((aw >> sh) & 3) {
+                    case AT_HEAD:
+                        free_tail = 1;
+                        new_w &= ~((gc_word_t)AT_HEAD << sh);
+                        #if MICROPY_PY_GC_COLLECT_RETVAL
+                        MP_STATE_MEM(gc_collected)++;
                         #endif
-                    } else {
-                        last_used_block = block;
-                    }
-                    break;
+                        #if CLEAR_ON_SWEEP
+                        memset((void *)PTR_FROM_BLOCK(area, w * GC_ATB_BLOCKS_PER_WORD + k), 0, BYTES_PER_BLOCK);
+                        #endif
+                        break;
 
-                case AT_MARK:
-                    ATB_MARK_TO_HEAD(area, block);
-                    free_tail = 0;
-                    last_used_block = block;
-                    break;
+                    case AT_TAIL:
+                        if (free_tail) {
+                            new_w &= ~((gc_word_t)AT_TAIL << sh);
+                            #if CLEAR_ON_SWEEP
+                            memset((void *)PTR_FROM_BLOCK(area, w * GC_ATB_BLOCKS_PER_WORD + k), 0, BYTES_PER_BLOCK);
+                            #endif
+                        } else {
+                            last_used_block = w * GC_ATB_BLOCKS_PER_WORD + k;
+                        }
+                        break;
+
+                    case AT_MARK:
+                        new_w &= ~((gc_word_t)AT_TAIL << sh);
+                        free_tail = 0;
+                        last_used_block = w * GC_ATB_BLOCKS_PER_WORD + k;
+                        break;
+                }
+            }
+            if (new_w != aw) {
+                atb[w] = MP_HTOLE32(new_w);
             }
         }
 
