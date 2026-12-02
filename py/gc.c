@@ -1080,16 +1080,64 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
 
         // look for a run of n_blocks available blocks
         for (; area != NULL; area = NEXT_AREA(area), i = 0) {
+            // Search a word (16 blocks) at a time. Bit 2k of 'free' is set if
+            // block k of the word is free. The table's padding reads as free,
+            // so a run that ends in it means there is no room in this area.
+            const gc_word_t *atb = (const gc_word_t *)(const void *)area->gc_alloc_table_start;
+            size_t total_words = (area->gc_alloc_table_byte_len + ALLOC_TABLE_WORD_PAD_BYTES) / sizeof(gc_word_t);
+            end_block = SIZE_MAX;
             n_free = 0;
-            for (i = area->gc_last_free_atb_index; i < area->gc_alloc_table_byte_len; i++) {
-                MICROPY_GC_HOOK_LOOP(i);
-                byte a = area->gc_alloc_table_start[i];
-                // *FORMAT-OFF*
-                if (ATB_0_IS_FREE(a)) { if (++n_free >= n_blocks) { i = i * BLOCKS_PER_ATB + 0; goto found; } } else { n_free = 0; }
-                if (ATB_1_IS_FREE(a)) { if (++n_free >= n_blocks) { i = i * BLOCKS_PER_ATB + 1; goto found; } } else { n_free = 0; }
-                if (ATB_2_IS_FREE(a)) { if (++n_free >= n_blocks) { i = i * BLOCKS_PER_ATB + 2; goto found; } } else { n_free = 0; }
-                if (ATB_3_IS_FREE(a)) { if (++n_free >= n_blocks) { i = i * BLOCKS_PER_ATB + 3; goto found; } } else { n_free = 0; }
-                // *FORMAT-ON*
+            for (size_t w = area->gc_last_free_atb_index / sizeof(gc_word_t); w < total_words; w++) {
+                MICROPY_GC_HOOK_LOOP(w);
+                gc_word_t aw = MP_LE32TOH(atb[w]);
+                gc_word_t free = ~(aw | (aw >> 1)) & GC_ATB_LOW_BITS;
+
+                if (n_blocks == 1 && free != 0) {
+                    end_block = w * GC_ATB_BLOCKS_PER_WORD + mp_ctz(free) / 2;
+                    break;
+                }
+
+                // A run that starts in an earlier word (or at block 0) ends here
+                // if the first 'need' blocks of this word are free.
+                size_t need = n_blocks - n_free;
+                if (need <= GC_ATB_BLOCKS_PER_WORD) {
+                    gc_word_t need_mask = GC_ATB_LOW_BITS >> (2 * (GC_ATB_BLOCKS_PER_WORD - need));
+                    if ((free & need_mask) == need_mask) {
+                        end_block = w * GC_ATB_BLOCKS_PER_WORD + need - 1;
+                        break;
+                    }
+                }
+
+                // A run within the word: after n_blocks - 1 shifts, bit 2k is
+                // set if blocks k to k + n_blocks - 1 are free.
+                if (n_blocks < GC_ATB_BLOCKS_PER_WORD) {
+                    gc_word_t run = free;
+                    GC_LOOP_NO_UNROLL
+                    for (size_t len = 1; len < n_blocks; len++) {
+                        run &= run >> 2;
+                        if (run == 0) {
+                            break;
+                        }
+                    }
+                    if (run != 0) {
+                        end_block = w * GC_ATB_BLOCKS_PER_WORD + mp_ctz(run) / 2 + n_blocks - 1;
+                        break;
+                    }
+                }
+
+                // Carry the free blocks at the top of the word into the next.
+                if (free == GC_ATB_LOW_BITS) {
+                    n_free += GC_ATB_BLOCKS_PER_WORD;
+                } else {
+                    for (n_free = 0; free & ((gc_word_t)1 << 30); free <<= 2) {
+                        n_free++;
+                    }
+                }
+            }
+            if (end_block < area->gc_alloc_table_byte_len * BLOCKS_PER_ATB) {
+                i = end_block;
+                n_free = n_blocks;
+                goto found;
             }
 
             // No free blocks found on this heap. Mark this heap as
