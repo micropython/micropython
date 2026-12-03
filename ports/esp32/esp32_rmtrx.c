@@ -4,7 +4,7 @@
 #include "modmachine.h"
 #include "modesp32.h"
 
-#if SOC_RMT_SUPPORTED
+#if MICROPY_PY_ESP32_RMTRX
 #include "esp_task.h"
 #include "driver/rmt_rx.h"
 
@@ -318,4 +318,4 @@ MP_DEFINE_CONST_OBJ_TYPE(
     protocol, &esp32_rmtrx_stream_p
     );
 
-#endif // SOC_RMT_SUPPORTED
+#endif // MICROPY_PY_ESP32_RMTRX
