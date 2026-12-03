@@ -31,6 +31,11 @@
     <PyVariantDir Condition="'$(PyVariantDir)' == ''">$(PyWinDir)variants\$(PyVariant)\</PyVariantDir>
     <PyTargetDir Condition="'$(PyTargetDir)' == ''">$(PyBuildDir)</PyTargetDir>
 
+    <!-- For makemanifest.py. -->
+    <PyManifestPortDir Condition="'$(PyManifestPortDir)' == ''">$(PyWinDir)</PyManifestPortDir>
+    <PyManifestMpyDir Condition="'$(PyManifestMpyDir)' == ''">$(PyBaseDir)</PyManifestMpyDir>
+    <PyManifestMpyLibDir Condition="'$(PyManifestMpyLibDir)' == ''">$(PyBaseDir)/lib/micropython-lib</PyManifestMpyLibDir>
+
     <!-- Common include directories needed for MicroPython -->
     <PyIncDirs>$(PyIncDirs);$(PyBaseDir);$(PyWinDir);$(PyBuildDir);$(PyWinDir)msvc</PyIncDirs>
 
