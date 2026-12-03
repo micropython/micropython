@@ -1213,14 +1213,9 @@ function ci_unix_repr_b_run_tests {
 ########################################################################################
 # ports/webassembly
 
-CI_WEBASSEMBLY_OPTS_SANITIZE_ADDRESS=(
-    CFLAGS_EXTRA="-fsanitize=address"
-    LDFLAGS_EXTRA="-fsanitize=address"
-)
-
-CI_WEBASSEMBLY_OPTS_SANITIZE_UNDEFINED=(
-    CFLAGS_EXTRA="-fsanitize=undefined"
-    LDFLAGS_EXTRA="-fsanitize=undefined"
+CI_WEBASSEMBLY_OPTS_SANITIZE=(
+    CFLAGS_EXTRA="-fsanitize=address,undefined"
+    LDFLAGS_EXTRA="-fsanitize=address,undefined"
 )
 
 function ci_webassembly_setup {
@@ -1242,26 +1237,15 @@ function ci_webassembly_run_tests {
     make -C ports/webassembly VARIANT=browser test
 }
 
-function ci_webassembly_sanitize_address_build {
+function ci_webassembly_sanitize_build {
     source emsdk/emsdk_env.sh
     make ${MAKEOPTS} -C mpy-cross
     make ${MAKEOPTS} -C ports/webassembly VARIANT=browser submodules
-    make ${MAKEOPTS} -C ports/webassembly VARIANT=browser "${CI_WEBASSEMBLY_OPTS_SANITIZE_ADDRESS[@]}"
+    make ${MAKEOPTS} -C ports/webassembly VARIANT=browser "${CI_WEBASSEMBLY_OPTS_SANITIZE[@]}"
 }
 
-function ci_webassembly_sanitize_address_run_tests {
-    make -C ports/webassembly VARIANT=browser "${CI_WEBASSEMBLY_OPTS_SANITIZE_ADDRESS[@]}" test
-}
-
-function ci_webassembly_sanitize_undefined_build {
-    source emsdk/emsdk_env.sh
-    make ${MAKEOPTS} -C mpy-cross
-    make ${MAKEOPTS} -C ports/webassembly VARIANT=browser submodules
-    make ${MAKEOPTS} -C ports/webassembly VARIANT=browser "${CI_WEBASSEMBLY_OPTS_SANITIZE_UNDEFINED[@]}"
-}
-
-function ci_webassembly_sanitize_undefined_run_tests {
-    make -C ports/webassembly VARIANT=browser "${CI_WEBASSEMBLY_OPTS_SANITIZE_UNDEFINED[@]}" test
+function ci_webassembly_sanitize_run_tests {
+    make -C ports/webassembly VARIANT=browser "${CI_WEBASSEMBLY_OPTS_SANITIZE[@]}" test
 }
 
 ########################################################################################
