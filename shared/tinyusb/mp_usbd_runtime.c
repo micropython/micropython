@@ -126,6 +126,30 @@ const uint8_t *tud_descriptor_configuration_cb(uint8_t index) {
     return result ? result : &mp_usbd_builtin_desc_cfg;
 }
 
+const uint8_t *tud_descriptor_bos_cb(void) {
+    mp_obj_usb_device_t *usbd = MP_OBJ_TO_PTR(MP_STATE_VM(usbd));
+    mp_buffer_info_t buf_info;
+    if (!usbd || !usbd->active) {
+        return NULL;
+    }
+    mp_obj_t desc_bos = usbd->desc_bos;
+    if (desc_bos == mp_const_none
+        || !mp_get_buffer(desc_bos, &buf_info, MP_BUFFER_READ)
+        || buf_info.len < sizeof(tusb_desc_bos_t)) {
+        return NULL;
+    }
+    const uint8_t *desc = buf_info.buf;
+    size_t total_len = desc[2] | (desc[3] << 8);
+    if (desc[0] != sizeof(tusb_desc_bos_t) || desc[1] != TUSB_DESC_BOS
+        || total_len < sizeof(tusb_desc_bos_t) || total_len > buf_info.len) {
+        return NULL;
+    }
+    // TinyUSB may use the buffer after config() replaces the descriptor.
+    // A new SETUP request supersedes the previous control transfer.
+    usbd->desc_bos_xfer = desc_bos;
+    return desc;
+}
+
 #if (CFG_TUD_MAX_SPEED == OPT_MODE_HIGH_SPEED)
 uint8_t const *tud_descriptor_device_qualifier_cb(void) {
     return (const uint8_t *)&mp_usbd_builtin_desc_qual;
@@ -168,6 +192,7 @@ static void runtime_dev_reset(uint8_t rhport) {
     if (!usbd) {
         return;
     }
+    usbd->desc_bos_xfer = mp_const_none;
     usbd->vendor_control_xfer_cb = MP_OBJ_NULL;
 
     for (int epnum = 0; epnum < CFG_TUD_ENDPPOINT_MAX; epnum++) {

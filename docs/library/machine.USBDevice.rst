@@ -69,7 +69,7 @@ Constructors
 Methods
 -------
 
-.. method:: USBDevice.config(desc_dev, desc_cfg, desc_strs, open_itf_cb=None, reset_cb=None, control_xfer_cb=None, xfer_cb=None, *, vendor_control=False)
+.. method:: USBDevice.config(desc_dev, desc_cfg, desc_strs, open_itf_cb=None, reset_cb=None, control_xfer_cb=None, xfer_cb=None, desc_bos=None, *, vendor_control=False)
 
     Configures the ``USBDevice`` singleton object with the USB runtime device
     state and callback functions:
@@ -98,6 +98,14 @@ Methods
        To fall back to providing a built-in string value for a given index, a
        subscript lookup can return ``None``, raise ``KeyError``, or raise
        ``IndexError``.
+
+    - ``desc_bos`` - Optional bytes-like object containing the complete USB
+      Binary Device Object Store (BOS) descriptor, including its capability
+      descriptors. If ``None``, a request for the BOS descriptor stalls. The
+      device keeps a reference to this object, as with the device and
+      configuration descriptors.
+      Descriptor buffers must not be resized or modified while the device is
+      active or a transfer may still be in progress.
 
     - ``open_itf_cb`` - This callback is called once for each interface
       or Interface Association Descriptor in response to a Set

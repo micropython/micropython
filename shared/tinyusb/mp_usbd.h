@@ -134,6 +134,8 @@ typedef struct {
 
     mp_obj_t desc_dev; // Device descriptor bytes
     mp_obj_t desc_cfg; // Configuration descriptor bytes
+    mp_obj_t desc_bos; // Optional binary object store descriptor bytes
+    mp_obj_t desc_bos_xfer; // BOS descriptor retained for a control transfer
     mp_obj_t desc_strs; // List/dict/similar to look up string descriptors by index
 
     // Runtime device driver callback functions
