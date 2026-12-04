@@ -394,6 +394,15 @@ int flash_erase(uint32_t flash_dest) {
     // Lock the flash after erase.
     HAL_FLASH_Lock();
 
+    #if __DCACHE_PRESENT
+    // The erased sector may still be in the D-cache, and a read of it would then return the
+    // data it held before the erase.
+    uint32_t sector_start, sector_size;
+    if (flash_get_sector_info(flash_dest, &sector_start, &sector_size) >= 0) {
+        MP_HAL_CLEANINVALIDATE_DCACHE(sector_start, sector_size);
+    }
+    #endif
+
     #if MICROPY_HW_STM32WB_FLASH_SYNCRONISATION
     // Release lock on the flash peripheral.
     LL_HSEM_ReleaseLock(HSEM, SEMID_FLASH_REGISTERS, 0);
