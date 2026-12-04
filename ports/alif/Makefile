@@ -6,6 +6,7 @@ GIT_SUBMODULES += lib/CMSIS_6 lib/tinyusb lib/alif_ensemble-cmsis-dfp lib/alif-s
 PORT ?= /dev/ttyACM0
 
 ALIF_TOOLS ?= $(TOP)/lib/alif-security-toolkit/toolkit
+ALIF_TOOLKIT_CFG_REV ?= B4
 
 JLINK_CMD_PREFIX = \
 ExitOnError 1\n\
@@ -96,6 +97,8 @@ $(ALIF_TOC_BIN): $(ALIF_TOC_APPS)
 		--filename "$(abspath $(BUILD)/$(ALIF_TOC_CONFIG))" \
 		--output-dir $(BUILD) \
 		--firmware-dir $(BUILD) \
+		--cfg-part $(ALIF_TOOLKIT_CFG_PART) \
+		--cfg-rev $(ALIF_TOOLKIT_CFG_REV) \
 		--output $@
 
 $(BUILD)/firmware.zip: $(ALIF_TOC_BIN) $(ALIF_TOC_APPS)
@@ -107,6 +110,7 @@ deploy: $(ALIF_TOC_BIN)
 	$(ECHO) "Writing $< to the board"
 	$(Q)$(PYTHON) $(ALIF_TOOLS)/app-write-mram.py \
 		--cfg-part $(ALIF_TOOLKIT_CFG_PART) \
+		--cfg-rev $(ALIF_TOOLKIT_CFG_REV) \
 		--port $(PORT) \
 		--pad \
 		--images file:$(BUILD)/application_package.ds
@@ -119,12 +123,14 @@ deploy-jlink: $(ALIF_TOC_APPS)
 maintenance:
 	$(Q)$(PYTHON) $(ALIF_TOOLS)/maintenance.py \
 		--cfg-part $(ALIF_TOOLKIT_CFG_PART) \
+		--cfg-rev $(ALIF_TOOLKIT_CFG_REV) \
 		--port $(PORT)
 
 .PHONY: update-system-package
 update-system-package:
 	$(Q)$(PYTHON) $(ALIF_TOOLS)/updateSystemPackage.py \
 		--cfg-part $(ALIF_TOOLKIT_CFG_PART) \
+		--cfg-rev $(ALIF_TOOLKIT_CFG_REV) \
 		--port $(PORT)
 
 include $(TOP)/py/mkrules.mk
