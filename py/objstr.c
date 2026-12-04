@@ -985,12 +985,14 @@ static mp_obj_t str_startendswith(size_t n_args, const mp_obj_t *args, bool ends
     if (mp_obj_is_type(args[1], &mp_type_tuple)) {
         mp_obj_tuple_get(args[1], &n_prefixes, &prefixes);
     }
-    size_t prefix_len;
     for (size_t i = 0; i < n_prefixes; i++) {
+        size_t prefix_len;
         const char *prefix = mp_obj_str_get_data(prefixes[i], &prefix_len);
-        const byte *s = str + (ends_with ? (int)(str_len - prefix_len) : 0);
-        if (prefix_len <= str_len && memcmp(s, prefix, prefix_len) == 0) {
-            return mp_const_true;
+        if (prefix_len <= str_len) {
+            const byte *s = str + (ends_with ? str_len - prefix_len : 0);
+            if (memcmp(s, prefix, prefix_len) == 0) {
+                return mp_const_true;
+            }
         }
     }
     return mp_const_false;
