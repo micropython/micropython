@@ -426,7 +426,12 @@ static inline uint32_t mp_popcount(uint32_t x) {
 #define mp_clz(x) __builtin_clz(x)
 #define mp_clzl(x) __builtin_clzl(x)
 #define mp_clzll(x) __builtin_clzll(x)
+// mp_ctz() takes a uint32_t, which is wider than unsigned int when int is 16 bits.
+#if UINT_MAX < 0xffffffff
+#define mp_ctz(x) __builtin_ctzl(x)
+#else
 #define mp_ctz(x) __builtin_ctz(x)
+#endif
 #if __has_builtin(__builtin_popcount)
 #define mp_popcount(x) __builtin_popcount(x)
 #else
