@@ -33,7 +33,8 @@ S5 = {
 
 assert uctypes.sizeof(S5) == 12
 
-s5 = uctypes.struct(0, S5)
+# Sanitizers don't like NULL pointers, so use 16 as the dummy address.
+s5 = uctypes.struct(16, S5)
 assert uctypes.sizeof(s5) == 12
 assert uctypes.sizeof(s5.sub) == 2
 

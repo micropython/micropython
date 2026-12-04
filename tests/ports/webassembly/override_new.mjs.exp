@@ -5,3 +5,5 @@ MyClass2 static new
 2
 MyClass2 new
 3
+MyClass3 new [ 1, 2, 3 ]
+4

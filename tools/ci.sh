@@ -1213,6 +1213,11 @@ function ci_unix_repr_b_run_tests {
 ########################################################################################
 # ports/webassembly
 
+CI_WEBASSEMBLY_OPTS_SANITIZE=(
+    CFLAGS_EXTRA="-fsanitize=address,undefined"
+    LDFLAGS_EXTRA="-fsanitize=address,undefined"
+)
+
 function ci_webassembly_setup {
     npm install terser
     git clone https://github.com/emscripten-core/emsdk.git
@@ -1230,6 +1235,17 @@ function ci_webassembly_build {
 function ci_webassembly_run_tests {
     make -C ports/webassembly VARIANT=pyscript test_min
     make -C ports/webassembly VARIANT=browser test
+}
+
+function ci_webassembly_sanitize_build {
+    source emsdk/emsdk_env.sh
+    make ${MAKEOPTS} -C mpy-cross
+    make ${MAKEOPTS} -C ports/webassembly VARIANT=browser submodules
+    make ${MAKEOPTS} -C ports/webassembly VARIANT=browser "${CI_WEBASSEMBLY_OPTS_SANITIZE[@]}"
+}
+
+function ci_webassembly_sanitize_run_tests {
+    make -C ports/webassembly VARIANT=browser "${CI_WEBASSEMBLY_OPTS_SANITIZE[@]}" test
 }
 
 ########################################################################################

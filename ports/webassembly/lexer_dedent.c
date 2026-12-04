@@ -66,7 +66,7 @@ static mp_uint_t mp_reader_mem_dedent_readbyte(void *data) {
         byte c = *reader->cur++;
         if (c == '\n') {
             for (size_t i = 0; i < reader->dedent_prefix; ++i) {
-                if (*reader->cur == '\n') {
+                if (reader->cur >= reader->end || *reader->cur == '\n') {
                     break;
                 }
                 ++reader->cur;
