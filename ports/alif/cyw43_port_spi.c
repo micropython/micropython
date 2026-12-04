@@ -73,13 +73,13 @@ static void spi_bus_init(void) {
     mp_hal_pin_config(pin_WL_MISO, MP_HAL_PIN_MODE_ALT, MP_HAL_PIN_PULL_NONE,
         MP_HAL_PIN_SPEED_HIGH, MP_HAL_PIN_DRIVE_8MA, MP_HAL_PIN_ALT(SPI_MISO, HW_SPI_UNIT), true);
 
-    // Starts out clock_polarity=1, clock_phase=0.
+    // Starts out clock_polarity=0, clock_phase=0.
     spi_mode_master(HW_SPI);
     spi_set_bus_speed(HW_SPI, SPI_BAUDRATE, GetSystemAHBClock());
     // Above 16MHz the MISO round-trip (chip output delay plus trace) exceeds
     // the default sample point; delay RX sampling to compensate.
     spi_set_rx_sample_delay(HW_SPI, 2);
-    spi_set_mode(HW_SPI, SPI_MODE_2);
+    spi_set_mode(HW_SPI, SPI_MODE_0);
     spi_set_protocol(HW_SPI, SPI_PROTO_SPI);
     spi_set_dfs(HW_SPI, 8);
     spi_set_tmod(HW_SPI, SPI_TMOD_TX_AND_RX);
