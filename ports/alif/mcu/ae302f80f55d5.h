@@ -1,0 +1,41 @@
+// Memory map of the Alif Ensemble E3 (AE302F80F55D5), used by the linker script
+// and the MPU configuration, so it must only contain defines.
+
+#define MP_ALIF_MRAM_BASE      (0x80000000)
+#define MP_ALIF_MRAM_SIZE      (0x00580000)
+#define MP_ALIF_MRAM_BL_BASE   (0x80000000)
+#define MP_ALIF_MRAM_BL_SIZE   (0x00020000)
+#define MP_ALIF_MRAM_HP_BASE   (0x80020000)
+#define MP_ALIF_MRAM_HP_SIZE   (0x00300000)
+#define MP_ALIF_MRAM_HE_BASE   (0x80320000)
+#define MP_ALIF_MRAM_HE_SIZE   (0x0015E000)
+#define MP_ALIF_MRAM_FS_BASE   (0x8047E000)
+#define MP_ALIF_MRAM_FS_SIZE   (0x00100000)
+#define MP_ALIF_MRAM_TOC_BASE  (0x8057E000)
+#define MP_ALIF_MRAM_TOC_SIZE  (0x00002000)
+
+#define MP_ALIF_ITCM_BASE      (0x00000000)
+#define MP_ALIF_ITCM_SIZE      (0x00040000)
+#define MP_ALIF_DTCM_BASE      (0x20000000)
+#ifdef CORE_M55_HP
+#define MP_ALIF_DTCM_SIZE      (0x00100000)
+#else
+#define MP_ALIF_DTCM_SIZE      (0x00040000)
+#endif
+
+#define MP_ALIF_SRAM0_BASE     (0x02000000)
+#define MP_ALIF_SRAM0_SIZE     (0x00400000)
+#define MP_ALIF_SRAM1_BASE     (0x08000000)
+#define MP_ALIF_SRAM1_SIZE     (0x00280000)
+#define MP_ALIF_SRAM6_A_BASE   (0x62000000)
+#define MP_ALIF_SRAM6_A_SIZE   (0x00100000)
+#define MP_ALIF_SRAM6_B_BASE   (0x62400000)
+#define MP_ALIF_SRAM6_B_SIZE   (0x00100000)
+#define MP_ALIF_SRAM7_BASE     (0x63000000)
+#define MP_ALIF_SRAM7_SIZE     (0x00080000)
+#define MP_ALIF_SRAM8_BASE     (0x63200000)
+#define MP_ALIF_SRAM8_SIZE     (0x00200000)
+#define MP_ALIF_SRAM9_A_BASE   (0x60000000)
+#define MP_ALIF_SRAM9_A_SIZE   (0x00040000)
+#define MP_ALIF_SRAM9_B_BASE   (0x60040000)
+#define MP_ALIF_SRAM9_B_SIZE   (0x00080000)
