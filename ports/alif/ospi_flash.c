@@ -365,7 +365,8 @@ int ospi_flash_xip_enter(ospi_flash_t *self) {
     if (!self->xip_active) {
         uint32_t irq_state = disable_irq();
         self->xip_active = true;
-        ospi_xip_enter_ext(&self->cfg, self->set->inst_len, self->set->xip_data_len,
+        ospi_xip_enter_ext(&self->cfg, self->set->cont_xfer,
+            self->set->inst_len, self->set->xip_data_len,
             self->set->read_command, self->set->read_command, self->set->read_dummy_cycles);
         enable_irq(irq_state);
     }
