@@ -30,12 +30,14 @@ ALIF_DFP_REL_HERE ?= $(TOP)/lib/alif_ensemble-cmsis-dfp
 CMSIS_DIR ?= $(TOP)/lib/CMSIS_6/CMSIS/Core/Include
 
 MCU_CORE ?= M55_HP
-LD_FILE ?= mcu/ensemble.ld.S
+LD_FILE ?= boards/$(BOARD)/board.ld.S
 
 # The DFP names the cores' real-time subsystems RTSS_HP and RTSS_HE.
 ALIF_RTSS_CORE := RTSS_$(shell echo $(MCU_CORE) | cut -d_ -f2)
 ALIF_RTSS_CORE_DIR := $(shell echo $(ALIF_RTSS_CORE) | tr '[:upper:]' '[:lower:]')
 ALIF_SOC_DIR = $(ALIF_DFP_REL_HERE)/Device/soc/$(MCU_VARIANT)
+# Memory map of the part, shared by its linker script and the MPU configuration.
+ALIF_MCU_MEMMAP_H := mcu/$(shell echo $(MCU_VARIANT) | tr '[:upper:]' '[:lower:]').h
 
 INC += -I.
 INC += -I$(TOP)
@@ -84,7 +86,8 @@ CFLAGS += $(INC) \
           -D$(MCU_CORE)=1 \
           -DCORE_$(MCU_CORE) \
           -D$(ALIF_RTSS_CORE) \
-          -DALIF_CMSIS_H="\"alif.h\""
+          -DALIF_CMSIS_H="\"alif.h\"" \
+          -DALIF_MCU_MEMMAP_H="\"$(ALIF_MCU_MEMMAP_H)\""
 
 ifeq ($(MICROPY_FLOAT_IMPL),float)
 CFLAGS += -fsingle-precision-constant

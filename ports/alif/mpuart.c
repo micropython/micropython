@@ -293,16 +293,16 @@ static void mp_uart_irq_handler(unsigned int uart_id) {
         }
 
         case UART_IIR_TRANSMIT_HOLDING_REG_EMPTY:
-            while (uart->UART_USR & UART_USR_TRANSMIT_FIFO_NOT_FULL) {
-                if (state->tx_src < state->tx_src_max) {
-                    uart->UART_THR = *state->tx_src++;
-                } else {
-                    uart_disable_tx_irq(uart);
-                    state->status = UART_TRANSFER_STATUS_SEND_COMPLETE;
-                    if (state->irq_callback != NULL && state->irq_trigger & MP_UART_IRQ_TXIDLE) {
-                        state->irq_callback(uart_id, MP_UART_IRQ_TXIDLE);
-                    }
-                    break;
+            while (state->tx_src < state->tx_src_max && (uart->UART_USR & UART_USR_TRANSMIT_FIFO_NOT_FULL)) {
+                uart->UART_THR = *state->tx_src++;
+            }
+            // The transfer is complete once all the data has left the TX FIFO, otherwise
+            // this IRQ fires again when the FIFO is empty.
+            if (state->tx_src >= state->tx_src_max && (uart->UART_USR & UART_USR_TRANSMIT_FIFO_EMPTY)) {
+                uart_disable_tx_irq(uart);
+                state->status = UART_TRANSFER_STATUS_SEND_COMPLETE;
+                if (state->irq_callback != NULL && state->irq_trigger & MP_UART_IRQ_TXIDLE) {
+                    state->irq_callback(uart_id, MP_UART_IRQ_TXIDLE);
                 }
             }
             break;

@@ -39,6 +39,29 @@ static void ospi_xip_enable(ospi_flash_cfg_t *ospi_cfg) {
     #endif
 }
 
+// Delay the data and output-enable lines relative to SCLK. This is needed
+// in DDR mode on parts where the drive edge cannot be adjusted at the
+// selected frequency (e.g. a baud divider of 2). The received data lines
+// can also be delayed individually, to align them with the read strobe.
+void ospi_set_delays_ext(ospi_flash_cfg_t *ospi_cfg) {
+    #if SOC_FEAT_AES_OSPI_SIGNALS_DELAY
+    AES_Type *aes = (AES_Type *)ospi_cfg->aes_regs;
+    #if defined(OSPI_XIP_TXD_DELAY)
+    uint32_t delay = OSPI_XIP_TXD_DELAY * 0x01010101U;
+    aes->AES_TXD_DELAY_0 = delay;
+    aes->AES_TXD_DELAY_1 = delay;
+    aes->AES_SSI_OE_N_DELAY_0 = delay;
+    aes->AES_SSI_OE_N_DELAY_1 = delay;
+    #endif
+    #if defined(OSPI_XIP_RXD_DELAY)
+    // One byte per data line, D0 in the lowest byte of each register.
+    static const uint8_t rxd_delay[8] = OSPI_XIP_RXD_DELAY;
+    aes->AES_RXD_DELAY_0 = rxd_delay[0] | rxd_delay[1] << 8 | rxd_delay[2] << 16 | rxd_delay[3] << 24;
+    aes->AES_RXD_DELAY_1 = rxd_delay[4] | rxd_delay[5] << 8 | rxd_delay[6] << 16 | rxd_delay[7] << 24;
+    #endif
+    #endif
+}
+
 // Standard SPI transfer.
 void ospi_spi_transfer(ospi_flash_cfg_t *ospi_cfg, size_t len, const uint8_t *buf_out, uint8_t *buf_in) {
     ospi_writel(ospi_cfg, ser, 0);
@@ -251,7 +274,9 @@ void ospi_xip_enter_ext(ospi_flash_cfg_t *ospi_cfg, uint32_t inst_len, uint32_t 
     ospi_writel(ospi_cfg, xip_mode_bits, 0x0);
     ospi_writel(ospi_cfg, xip_incr_inst, incr_command);
     ospi_writel(ospi_cfg, xip_wrap_inst, wrap_command);
+    #if SOC_FEAT_OSPI_HAS_XIP_SER
     ospi_writel(ospi_cfg, xip_ser, ospi_cfg->ser);
+    #endif
     ospi_writel(ospi_cfg, xip_cnt_time_out, 100);
 
     spi_enable(ospi_cfg);
@@ -285,7 +310,9 @@ void ospi_xip_exit_ext(ospi_flash_cfg_t *ospi_cfg, uint32_t inst_len, uint16_t i
     ospi_writel(ospi_cfg, xip_mode_bits, 0x1);
     ospi_writel(ospi_cfg, xip_incr_inst, incr_command);
     ospi_writel(ospi_cfg, xip_wrap_inst, wrap_command);
+    #if SOC_FEAT_OSPI_HAS_XIP_SER
     ospi_writel(ospi_cfg, xip_ser, ospi_cfg->ser);
+    #endif
     ospi_writel(ospi_cfg, ser, ospi_cfg->ser);
     ospi_writel(ospi_cfg, xip_cnt_time_out, 100);
 
