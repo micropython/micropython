@@ -35,6 +35,13 @@
 #define MACHINE_PIN_NUM_VECTORS (16 * MACHINE_PIN_NUM_PORT_IO)
 #endif
 
+#if SOC_FEAT_GPIO_HAS_CLOCK_ENABLE
+// CLKCTL_PER_SLV GPIO_CTRLn debounce clock fields.
+#define GPIO_CTRL_DB_CKEN (1U << 12)
+#define GPIO_CTRL_DB_CKDIV_Msk (0x3ff)
+#define GPIO_CTRL_DB_CKDIV_2 (0x1)
+#endif
+
 typedef struct _machine_pin_irq_obj_t {
     mp_irq_obj_t base;
     uint32_t flags;
@@ -296,6 +303,25 @@ static mp_obj_t machine_pin_toggle(mp_obj_t self_in) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(machine_pin_toggle_obj, machine_pin_toggle);
 
+#if SOC_FEAT_GPIO_HAS_CLOCK_ENABLE
+// On parts with GPIO clock gating (eg E4), GPIO interrupts need the debounce logic
+// enabled, otherwise edges can be missed.  Its clock is derived from PCLK, so run it
+// at PCLK / 2 to filter as few pulses as possible.
+static void machine_pin_irq_set_debounce(machine_pin_obj_t *self, bool enable) {
+    if (self->port >= MP_ARRAY_SIZE(CLKCTL_PER_SLV->GPIO_CTRL)) {
+        // LPGPIO has its own debounce clock.
+        return;
+    }
+    if (enable) {
+        volatile uint32_t *gpio_ctrl = &CLKCTL_PER_SLV->GPIO_CTRL[self->port];
+        *gpio_ctrl = (*gpio_ctrl & ~GPIO_CTRL_DB_CKDIV_Msk) | GPIO_CTRL_DB_CKDIV_2 | GPIO_CTRL_DB_CKEN;
+        gpio_enable_debounce(self->gpio, self->pin);
+    } else {
+        gpio_disable_debounce(self->gpio, self->pin);
+    }
+}
+#endif
+
 static mp_uint_t machine_pin_irq_trigger(mp_obj_t self_in, mp_uint_t trigger) {
     machine_pin_obj_t *self = MP_OBJ_TO_PTR(self_in);
     machine_pin_irq_obj_t *irq = MACHINE_PIN_IRQ_OBJECT(self->port, self->pin);
@@ -309,6 +335,10 @@ static mp_uint_t machine_pin_irq_trigger(mp_obj_t self_in, mp_uint_t trigger) {
 
     NVIC_ClearPendingIRQ(irq->irq_num);
     NVIC_DisableIRQ(irq->irq_num);
+
+    #if SOC_FEAT_GPIO_HAS_CLOCK_ENABLE
+    machine_pin_irq_set_debounce(self, trigger != 0);
+    #endif
 
     // Return if the trigger is disabled.
     if (trigger == 0) {
