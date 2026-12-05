@@ -220,6 +220,11 @@ void mp_uart_tx_data_blocking(unsigned int uart_id, const uint8_t *src, size_t l
 void mp_uart_tx_data(unsigned int uart_id, const uint8_t *src, size_t len) {
     UART_Type *uart = uart_periph[uart_id];
 
+    // The TX IRQ may still be enabled from a previous transfer.  Disable it now to make
+    // the below state update atomic, and also trigger UART_IIR_TRANSMIT_HOLDING_REG_EMPTY
+    // when the IRQ is re-enabled.
+    uart_disable_tx_irq(uart);
+
     // Configure transmission, to be handled by IRQ.
     uart_state_t *state = &uart_state[uart_id];
     state->status = UART_TRANSFER_STATUS_NONE;
@@ -234,13 +239,13 @@ void mp_uart_tx_data(unsigned int uart_id, const uint8_t *src, size_t len) {
     uint32_t start = mp_hal_ticks_ms();
     while (state->status == UART_TRANSFER_STATUS_NONE) {
         if (mp_hal_ticks_ms() - start > total_timeout_ms) {
+            // Timeout.  Invalidate the TX buffer pointers (atomically) because they
+            // might not live beyond this function call.
+            state->tx_src_max = state->tx_src;
             break;
         }
         mp_event_wait_indefinite();
     }
-
-    // Disable TX IRQ.
-    uart_disable_tx_irq(uart);
 }
 
 static void mp_uart_irq_handler(unsigned int uart_id) {
@@ -293,16 +298,20 @@ static void mp_uart_irq_handler(unsigned int uart_id) {
         }
 
         case UART_IIR_TRANSMIT_HOLDING_REG_EMPTY:
-            while (uart->UART_USR & UART_USR_TRANSMIT_FIFO_NOT_FULL) {
-                if (state->tx_src < state->tx_src_max) {
-                    uart->UART_THR = *state->tx_src++;
-                } else {
+            // Fill the hardware FIFO from the TX buffer.
+            while (uart->UART_USR & UART_USR_TRANSMIT_FIFO_NOT_FULL && state->tx_src < state->tx_src_max) {
+                uart->UART_THR = *state->tx_src++;
+            }
+
+            // Handle end of transmit (if the FIFO is not yet empty the we'll get another IRQ when it is).
+            if (state->tx_src >= state->tx_src_max) {
+                state->status = UART_TRANSFER_STATUS_SEND_COMPLETE;
+                if (uart->UART_TFL == 0) {
+                    // Hardware FIFO is empty, the transmit is complete.
                     uart_disable_tx_irq(uart);
-                    state->status = UART_TRANSFER_STATUS_SEND_COMPLETE;
                     if (state->irq_callback != NULL && state->irq_trigger & MP_UART_IRQ_TXIDLE) {
                         state->irq_callback(uart_id, MP_UART_IRQ_TXIDLE);
                     }
-                    break;
                 }
             }
             break;
