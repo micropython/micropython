@@ -99,9 +99,12 @@ void mboot_board_early_init(void) {
 }
 
 void board_early_init(void) {
-    #if !MICROPY_HW_RUNS_FROM_EXT_FLASH
-    // Firmware runs directly from SRAM, so configure VDD and enable XSPI flash.
+    // Configure VDD. mboot does it too, but other bootloaders may not, for example
+    // VDDIO5 for the SD card, and the fixed I/O compensation codes.
     board_config_vdd();
+
+    #if !MICROPY_HW_RUNS_FROM_EXT_FLASH
+    // Firmware runs directly from SRAM, so enable XSPI flash.
     xspi_init();
     #endif
 }
