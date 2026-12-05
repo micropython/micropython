@@ -372,7 +372,7 @@ static void machine_timer_print(const mp_print_t *print, mp_obj_t self_in, mp_pr
     machine_timer_obj_t *self = self_in;
     qstr mode = self->repeat ? MP_QSTR_PERIODIC : MP_QSTR_ONE_SHOT;
     uint64_t period = self->period / (machine_timer_freq_hz(self) / 1000); // convert to ms
-    mp_printf(print, "Timer(%d, mode=%q, period=%lu)", self->id, mode, period);
+    mp_printf(print, "Timer(%d, mode=%q, period=%lu)", self->id, mode, (unsigned long)period);
 }
 
 static const mp_rom_map_elem_t machine_timer_locals_dict_table[] = {
