@@ -471,7 +471,9 @@ static mp_obj_t machine_pin_irq(size_t n_args, const mp_obj_t *pos_args, mp_map_
         }
         irq->base.handler = args[ARG_handler].u_obj;
         irq->base.ishard = args[ARG_hard].u_bool;
-        machine_pin_irq_trigger(self, args[ARG_trigger].u_int);
+        // A handler of None disables the interrupt.
+        mp_uint_t trigger = irq->base.handler == mp_const_none ? 0 : args[ARG_trigger].u_int;
+        machine_pin_irq_trigger(self, trigger);
     }
 
     return MP_OBJ_FROM_PTR(irq);
