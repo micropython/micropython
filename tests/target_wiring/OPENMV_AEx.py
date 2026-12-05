@@ -1,4 +1,4 @@
-# Target wiring for OPENMV_AE3.
+# Target wiring for OPENMV_AE3 and OPENMV_AE4.
 #
 # Connect:
 # - P4 to P5 on the pin header (P0_5 and P0_4, UART1 TX and RX).
