@@ -394,6 +394,15 @@ int flash_erase(uint32_t flash_dest) {
     // Lock the flash after erase.
     HAL_FLASH_Lock();
 
+    #if __DCACHE_PRESENT
+    // The erased sector may still be in the D-cache, and a read of it would then return the
+    // data it held before the erase.
+    uint32_t sector_start, sector_size;
+    if (flash_get_sector_info(flash_dest, &sector_start, &sector_size) >= 0) {
+        SCB_InvalidateDCache_by_Addr((volatile void *)sector_start, sector_size);
+    }
+    #endif
+
     #if MICROPY_HW_STM32WB_FLASH_SYNCRONISATION
     // Release lock on the flash peripheral.
     LL_HSEM_ReleaseLock(HSEM, SEMID_FLASH_REGISTERS, 0);
@@ -403,6 +412,9 @@ int flash_erase(uint32_t flash_dest) {
 }
 
 int flash_write(uint32_t flash_dest, const uint32_t *src, uint32_t num_word32) {
+    #if __DCACHE_PRESENT
+    const uint32_t written_start = flash_dest;
+    #endif
     #if MICROPY_HW_STM32WB_FLASH_SYNCRONISATION
     // Acquire lock on the flash peripheral.
     while (LL_HSEM_1StepLock(HSEM, SEMID_FLASH_REGISTERS)) {
@@ -518,6 +530,11 @@ int flash_write(uint32_t flash_dest, const uint32_t *src, uint32_t num_word32) {
 
     // Lock the flash after write.
     HAL_FLASH_Lock();
+
+    #if __DCACHE_PRESENT
+    // As after an erase: drop any copy of the old contents the D-cache holds.
+    SCB_InvalidateDCache_by_Addr((volatile void *)written_start, num_word32 * 4);
+    #endif
 
     #if MICROPY_HW_STM32WB_FLASH_SYNCRONISATION
     // Release lock on the flash peripheral.
