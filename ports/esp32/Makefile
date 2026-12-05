@@ -67,6 +67,9 @@ ifeq ($(BUILD_VERBOSE),1)
 	IDFPY_FLAGS += --verbose
 endif
 
+MICROPY_USE_COMPILER_PLUGIN ?= auto
+IDFPY_FLAGS += -DMICROPY_USE_COMPILER_PLUGIN=${MICROPY_USE_COMPILER_PLUGIN}
+
 HELP_BUILD_ERROR ?= "See \033[1;31mhttps://github.com/micropython/micropython/wiki/Build-Troubleshooting\033[0m"
 
 # Both EIM (Espressif Installation Manager) and the ESP-IDF `export` scripts for

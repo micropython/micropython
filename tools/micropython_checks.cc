@@ -171,7 +171,7 @@ struct micropython_checks : gimple_opt_pass {
                         location_t loc = gimple_location(stmt);
 
                         auto tp = arg ? arg->exp.typed.type : 0;
-                        if (tp && (tp->base.code != INTEGER_TYPE ||
+                        if (tp && ((tp->base.code != INTEGER_TYPE && tp->base.code != ENUMERAL_TYPE) ||
                                    tp->type_common.precision !=
                                        type1->type_common.precision)) {
                             warning_at(
