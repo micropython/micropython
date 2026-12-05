@@ -201,6 +201,7 @@ list(APPEND IDF_COMPONENTS
     spi_flash
     ulp
     vfs
+	wpa_supplicant
 )
 
 # newlib and usb components were removed from ESP-IDF in v6.0, but are still
