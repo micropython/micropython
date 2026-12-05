@@ -24,33 +24,11 @@
  * THE SOFTWARE.
  */
 
-#ifdef CORE_M55_HP
-__DTCM_SIZE = 1024K;
-#else
-__DTCM_SIZE = 256K;
-#endif
+// Common sections for all Ensemble parts.  This must be included after
+// the part's memory map, which also defines the OPENAMP_SHM region alias.
 
 // Entry Point
 ENTRY(Reset_Handler)
-
-MEMORY
-{
-  MRAM_BL (rx) : ORIGIN = 0x80000000, LENGTH = 128K
-  MRAM_HP (rx) : ORIGIN = 0x80020000, LENGTH = 3072K
-  MRAM_HE (rx) : ORIGIN = 0x80320000, LENGTH = 1400K
-  MRAM_FS (rx) : ORIGIN = 0x8047e000, LENGTH = 1024K
-  MRAM_TOC (rx): ORIGIN = 0x8057e000, LENGTH = 8K
-  ITCM  (rwx)  : ORIGIN = 0x00000000, LENGTH = 256K
-  DTCM  (rwx)  : ORIGIN = 0x20000000, LENGTH = __DTCM_SIZE
-  SRAM0 (rwx)  : ORIGIN = 0x02000000, LENGTH = 4096K
-  SRAM1 (rwx)  : ORIGIN = 0x08000000, LENGTH = 2560K
-  SRAM6_A (rw) : ORIGIN = 0x62000000, LENGTH = 1024K
-  SRAM6_B (rw) : ORIGIN = 0x62400000, LENGTH = 1024K
-  SRAM7 (rw)   : ORIGIN = 0x63000000, LENGTH = 512K
-  SRAM8 (rw)   : ORIGIN = 0x63200000, LENGTH = 2048K
-  SRAM9_A (rw) : ORIGIN = 0x60000000, LENGTH = 256K
-  SRAM9_B (rw) : ORIGIN = 0x60040000, LENGTH = 512K
-}
 
 #ifdef CORE_M55_HP
 REGION_ALIAS("ROM", MRAM_HP);
@@ -128,7 +106,7 @@ SECTIONS
       _openamp_shm_region_start = .;
       . = . + 64K;
       _openamp_shm_region_end = .;
-  } >SRAM6_A
+  } >OPENAMP_SHM
 
   .bss : ALIGN(4)
   {

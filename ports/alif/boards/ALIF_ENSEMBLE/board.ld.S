@@ -1,3 +1,4 @@
+#include "mcu/ae722f80f55d5.ld.S"
 #include "mcu/ensemble.ld.S"
 
 /* Define ROMFS partition locations. */
