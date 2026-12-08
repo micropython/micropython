@@ -2447,7 +2447,7 @@ static mp_obj_t mp_obj_new_str_type_from_vstr(const mp_obj_type_t *type, vstr_t 
     if (vstr->len + 1 == vstr->alloc) {
         data = (byte *)vstr->buf;
     } else {
-        data = (byte *)m_renew(char, vstr->buf, vstr->alloc, vstr->len + 1);
+        data = (byte *)m_renew_with_no_gc_pointers(char, vstr->buf, vstr->alloc, vstr->len + 1);
     }
     data[vstr->len] = '\0'; // add null byte
     vstr->buf = NULL;
