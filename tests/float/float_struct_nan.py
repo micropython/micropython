@@ -1,4 +1,5 @@
 # test struct pack/unpack of inf and nan with 'f' and 'd' typecodes
+# requires: float
 
 try:
     import struct
