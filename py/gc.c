@@ -1067,6 +1067,7 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
     size_t end_block;
     size_t start_block;
     size_t n_free;
+    size_t first_free_word;
     int collected = !MP_STATE_MEM(gc_auto_collect_enabled);
     #if MICROPY_GC_SPLIT_HEAP_AUTO
     bool added = false;
@@ -1098,7 +1099,15 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
             size_t total_words = (area->gc_alloc_table_byte_len + ALLOC_TABLE_WORD_PAD_BYTES) / sizeof(gc_word_t);
             end_block = SIZE_MAX;
             n_free = 0;
-            for (size_t w = area->gc_last_free_atb_index / sizeof(gc_word_t); w < total_words; w++) {
+            size_t w = area->gc_last_free_atb_index / sizeof(gc_word_t);
+            if (n_blocks > 1) {
+                while (w < total_words && (~(atb[w] | (atb[w] >> 1)) & GC_ATB_LOW_BITS) == 0) {
+                    MICROPY_GC_HOOK_LOOP(w);
+                    w++;
+                }
+            }
+            first_free_word = w;
+            for (; w < total_words; w++) {
                 MICROPY_GC_HOOK_LOOP(w);
                 gc_word_t aw = MP_LE32TOH(atb[w]);
                 gc_word_t free = ~(aw | (aw >> 1)) & GC_ATB_LOW_BITS;
@@ -1152,15 +1161,17 @@ void *gc_alloc(size_t n_bytes, unsigned int alloc_flags) {
                 goto found;
             }
 
-            // No free blocks found on this heap. Mark this heap as
-            // filled, so we won't try to find free space here again until
-            // space is freed.
-            #if MICROPY_GC_SPLIT_HEAP
-            if (n_blocks == 1) {
-                // Here i is an ATB byte index, so point past the end of the table.
+            // No run of n_blocks fits in this area. Start its next search at
+            // the first word with a free block. If the area has no free blocks,
+            // start past the end of its table, so searches skip it until a
+            // block is freed.
+            if (n_blocks > 1 && first_free_word < total_words) {
+                area->gc_last_free_atb_index = first_free_word * sizeof(gc_word_t);
+            } else {
+                #if MICROPY_GC_SPLIT_HEAP
                 area->gc_last_free_atb_index = area->gc_alloc_table_byte_len;
+                #endif
             }
-            #endif
         }
 
         // nothing found!
@@ -1186,16 +1197,17 @@ found:
     end_block = i;
     start_block = i - n_free + 1;
 
-    // Set last free ATB index to block after last block we found, for start of
-    // next scan.  To reduce fragmentation, we only do this if we were looking
-    // for a single free block, which guarantees that there are no free blocks
-    // before this one.  Also, whenever we free or shink a block we must check
-    // if this index needs adjusting (see gc_realloc and gc_free).
+    // Set last free ATB index for the next scan. No block before it may be
+    // free: a single-block search takes the first free block, so resume after
+    // it; a longer search resumes at the first word that had a free block.
+    // gc_free and gc_realloc lower the index when they free blocks before it.
     if (n_free == 1) {
         #if MICROPY_GC_SPLIT_HEAP
         MP_STATE_MEM(gc_last_free_area) = area;
         #endif
         area->gc_last_free_atb_index = (i + 1) / BLOCKS_PER_ATB;
+    } else {
+        area->gc_last_free_atb_index = first_free_word * sizeof(gc_word_t);
     }
 
     area->gc_last_used_block = MAX(area->gc_last_used_block, end_block);
