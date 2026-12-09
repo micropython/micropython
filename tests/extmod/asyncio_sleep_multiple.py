@@ -1,4 +1,5 @@
 # Test creating more than one sleep awaitable before awaiting them.
+# requires: async float
 
 try:
     import asyncio
