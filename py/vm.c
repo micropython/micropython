@@ -27,6 +27,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include <assert.h>
 
 #include "py/emitglue.h"
@@ -75,7 +76,7 @@
     } while (0)
 
 #define DECODE_SLABEL \
-    size_t slab; \
+    ssize_t slab; \
     do { \
         if (ip[0] & 0x80) { \
             slab = ((ip[0] & 0x7f) | (ip[1] << 7)) - 0x4000; \
