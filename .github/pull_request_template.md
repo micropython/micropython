@@ -3,7 +3,7 @@
      others can review your Pull Request.
 
      Before submitting, please read:
-     https://github.com/micropython/micropython/wiki/ContributorGuidelines
+     https://github.com/micropython/micropython/blob/master/CONTRIBUTING.md
 
      Please check any CI failures that appear after your Pull Request is opened.
 -->
@@ -44,5 +44,5 @@ code and is responsible for the code and the description above.
      ignore it then your PR may be closed.
 
      For more information, consult the MicroPython Generative AI Policy:
-     https://github.com/micropython/micropython/wiki/ContributorGuidelines#generative-ai-policy
+     https://github.com/micropython/micropython/blob/master/CONTRIBUTING.md#generative-ai-policy
      -->
