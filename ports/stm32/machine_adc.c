@@ -63,35 +63,60 @@
 #if defined(STM32F0)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_13CYCLES_5
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_239CYCLES_5
+#define ADC_SAMPLETIME_LIST         {1, 7, 13, 28, 41, 55, 71, 239}
+#define ADC_CLOCK_PERIOD_NS         83
 #elif defined(STM32F4) || defined(STM32F7)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_15CYCLES
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_480CYCLES
+#define ADC_SAMPLETIME_LIST         {3, 15, 28, 56, 84, 112, 144, 480}
+#define ADC_CLOCK_PERIOD_NS         24
 #elif defined(STM32G4)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_12CYCLES_5
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_247CYCLES_5
+#define ADC_SAMPLETIME_LIST         {2, 6, 12, 24, 47, 92, 247, 640}
+#define ADC_CLOCK_PERIOD_NS         64
 #elif defined(STM32H5)
 // Worst case sampling time: slow channel, 12 bits, 680 ohms -> 165 ns
 // ADC clk = PDIV / 16 = 250 MHz / 16 = 15.625 MHz -> 64 ns -> 2.57 cycles -> select 6.5 cycles
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_6CYCLES_5
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_247CYCLES_5
+#define ADC_SAMPLETIME_LIST         {2, 6, 12, 24, 47, 92, 247, 640}
+#define ADC_CLOCK_PERIOD_NS         64
 #elif defined(STM32H7)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_8CYCLES_5
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_387CYCLES_5
+#define ADC_SAMPLETIME_LIST         {1, 2, 8, 16, 32, 64, 387, 810}
+#define ADC_CLOCK_PERIOD_NS         64
 #elif defined(STM32G0) || defined(STM32L0) || defined(STM32WL)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_12CYCLES_5
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_160CYCLES_5
+#define ADC_SAMPLETIME_LIST         {1, 3, 7, 12, 19, 39, 79, 160}
+#define ADC_CLOCK_PERIOD_NS         64
 #elif defined(STM32L1)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_16CYCLES
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_384CYCLES
+#define ADC_SAMPLETIME_LIST         {4, 9, 16, 24, 48, 96, 192, 384}
+#define ADC_CLOCK_PERIOD_NS         64
 #elif defined(STM32L4) || defined(STM32WB)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_12CYCLES_5
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_247CYCLES_5
+    #if defined(STM32L4)
+    #define ADC_SAMPLETIME_LIST         {2, 6, 12, 24, 47, 92, 247, 640}
+    #define ADC_CLOCK_PERIOD_NS         64
+    #else
+    #define ADC_SAMPLETIME_LIST         {1, 3, 7, 12, 19, 39, 79, 160}
+    #define ADC_CLOCK_PERIOD_NS         16
+    #endif
 #elif defined(STM32N6)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_46CYCLES_5
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_246CYCLES_5
+#define ADC_SAMPLETIME_LIST         {1, 2, 6, 11, 23, 46, 246, 1499}
+#define ADC_CLOCK_PERIOD_NS         20
 #elif defined(STM32U5)
 #define ADC_SAMPLETIME_DEFAULT      ADC_SAMPLETIME_5CYCLES
 #define ADC_SAMPLETIME_DEFAULT_INT  ADC_SAMPLETIME_391CYCLES_5
+#define ADC_SAMPLETIME_LIST         {5, 6, 12, 20, 36, 68, 391, 814}
+#define ADC_CLOCK_PERIOD_NS         64
 #endif
 
 // Timeout for waiting for end-of-conversion
@@ -614,6 +639,7 @@ typedef struct _machine_adc_obj_t {
     ADC_TypeDef *adc;
     uint32_t channel; // one of machine_adc_internal_ch_t
     uint32_t sample_time;
+    uint32_t sample_ns;
 } machine_adc_obj_t;
 
 static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
@@ -629,15 +655,24 @@ static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_p
         adc_id = 3;
     }
     #endif
-    mp_printf(print, "<ADC%u channel=%u>", adc_id, self->channel);
+    mp_printf(print, "<ADC%u channel=%u, sample_ns=%u>", adc_id, self->channel, self->sample_ns);
 }
 
 // ADC(id)
 static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
-    // Check number of arguments
-    mp_arg_check_num(n_args, n_kw, 1, 1, false);
+    enum { ARG_id, ARG_sample_ns};
+    static const mp_arg_t allowed_args[] = {
+        { MP_QSTR_pin,       MP_ARG_REQUIRED | MP_ARG_OBJ },
+        { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = -1} },
+    };
 
-    mp_obj_t source = all_args[0];
+    static uint16_t adc_sampletime_list[] = ADC_SAMPLETIME_LIST;
+
+    // Parse the arguments.
+    mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+
+    mp_obj_t source = args[ARG_id].u_obj;
 
     uint32_t channel;
     uint32_t sample_time = ADC_SAMPLETIME_DEFAULT;
@@ -697,7 +732,23 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
     machine_adc_obj_t *o = mp_obj_malloc(machine_adc_obj_t, &machine_adc_type);
     o->adc = adc;
     o->channel = channel;
+    int32_t sample_ns = args[ARG_sample_ns].u_int;
+    if (sample_ns > 0) { // Argument was set
+        sample_ns /= ADC_CLOCK_PERIOD_NS; // Reduce to clocks
+        // Fore the shortest sample time as minumum
+        if (sample_ns < adc_sampletime_list[0]) {
+            sample_ns = adc_sampletime_list[0];
+        }
+        sample_time = 0;
+        for (int i = 0; i < 8; i++) {
+            if (adc_sampletime_list[i] > sample_ns) {
+                break;
+            }
+            sample_time = i;
+        }
+    }
     o->sample_time = sample_time;
+    o->sample_ns = adc_sampletime_list[sample_time] * ADC_CLOCK_PERIOD_NS;
 
     return MP_OBJ_FROM_PTR(o);
 }
