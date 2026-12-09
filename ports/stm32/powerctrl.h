@@ -48,6 +48,7 @@ void SystemClock_Config(void);
 MP_NORETURN void powerctrl_mcu_reset(void);
 MP_NORETURN void powerctrl_enter_bootloader(uint32_t r0, uint32_t bl_addr);
 void powerctrl_check_enter_bootloader(void);
+void powerctrl_disable_cm4_boot(void);
 
 void powerctrl_config_systick(void);
 int powerctrl_rcc_clock_config_pll(RCC_ClkInitTypeDef *rcc_init, uint32_t sysclk_mhz, bool need_pllsai);
