@@ -1,10 +1,10 @@
 import asyncio
 import socket
 
+
 # Helper to run a TCP stream server.
 # Callbacks (i.e. connection handlers) may run in a different taskgroup.
 async def run_server(cb, host, port, backlog=5, taskgroup=None):
-
     # Create and bind server socket.
     host = socket.getaddrinfo(host, port)[0]  # TODO this is blocking!
     s = socket.socket()
@@ -37,5 +37,3 @@ async def _run_server(tg, s, cb):
             tg.create_task(cb(s2s, s2s))
     finally:
         s.close()
-
-
