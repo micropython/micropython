@@ -35,6 +35,11 @@
 // Number of static entries at the start of proxy_c_ref.
 #define PROXY_C_REF_NUM_STATIC (1)
 
+typedef union {
+    uint64_t i;
+    double d;
+} double_uint64_union_t;
+
 // These constants should match the constants in proxy_js.js.
 
 enum {
@@ -169,7 +174,9 @@ mp_obj_t proxy_convert_js_to_mp_obj_cside(uint32_t *value) {
     } else if (value[0] == PROXY_KIND_JS_INTEGER) {
         return mp_obj_new_int(value[1]);
     } else if (value[0] == PROXY_KIND_JS_DOUBLE) {
-        return mp_obj_new_float_from_d(*(double *)&value[1]);
+        double_uint64_union_t x;
+        memcpy(&x.i, &value[1], sizeof(x));
+        return mp_obj_new_float_from_d(x.d);
     } else if (value[0] == PROXY_KIND_JS_STRING) {
         mp_obj_t s = mp_obj_new_str((void *)value[2], value[1]);
         free((void *)value[2]);
@@ -198,8 +205,10 @@ void proxy_convert_mp_to_js_obj_cside(mp_obj_t obj, uint32_t *out) {
         kind = PROXY_KIND_MP_INT;
         out[1] = mp_obj_get_int_truncated(obj); // TODO support big int
     } else if (mp_obj_is_float(obj)) {
+        double_uint64_union_t x;
+        x.d = mp_obj_get_float(obj);
         kind = PROXY_KIND_MP_FLOAT;
-        *(double *)&out[1] = mp_obj_get_float(obj);
+        memcpy(&out[1], &x.i, sizeof(x));
     } else if (mp_obj_is_str(obj)) {
         kind = PROXY_KIND_MP_STR;
         size_t len;
