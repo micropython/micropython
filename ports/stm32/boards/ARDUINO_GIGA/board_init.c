@@ -26,6 +26,7 @@
 
 #include <string.h>
 #include "py/mphal.h"
+#include "powerctrl.h"
 #include "storage.h"
 #include "sdram.h"
 
@@ -34,6 +35,9 @@ void GIGA_board_startup(void) {
 
 void GIGA_board_early_init(void) {
     HAL_InitTick(0);
+
+    // The CM4 must not boot by itself, only via remoteproc.
+    powerctrl_disable_cm4_boot();
 
     // The following pins need to be configured at this point to fix an
     // issue with some boards that have an older QSPI flash part revision.

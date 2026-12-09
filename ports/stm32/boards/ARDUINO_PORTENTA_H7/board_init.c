@@ -26,6 +26,7 @@
 
 #include <string.h>
 #include "py/mphal.h"
+#include "powerctrl.h"
 #include "storage.h"
 #include "sdram.h"
 #include "eth.h"
@@ -40,6 +41,9 @@ void PORTENTA_board_startup(void) {
 
 void PORTENTA_board_early_init(void) {
     HAL_InitTick(0);
+
+    // The CM4 must not boot by itself, only via remoteproc.
+    powerctrl_disable_cm4_boot();
 
     // Enable oscillator pin
     // This is enabled in the bootloader anyway.
