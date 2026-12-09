@@ -26,6 +26,7 @@
 #ifndef MICROPY_INCLUDED_STM32_BOARDCTRL_H
 #define MICROPY_INCLUDED_STM32_BOARDCTRL_H
 
+#include <stddef.h>
 #include "py/mpconfig.h"
 
 // Additional entries for use with pendsv_schedule_dispatch.
