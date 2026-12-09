@@ -178,6 +178,24 @@ void powerctrl_check_enter_bootloader(void) {
     #endif
 }
 
+#if defined(FLASH_OPTSR_BCM4)
+// The BCM4 option bit is set by default from the factory, and makes the CM4 boot at every
+// reset.  Its default boot address (0x08100000) can be within the CM7 firmware, and remoteproc
+// can't start a CM4 that's already booted.  So clear the bit, then reset to stop the CM4.  Don't
+// reset if the bit is still set, to prevent a boot loop.
+void powerctrl_disable_cm4_boot(void) {
+    if (FLASH->OPTSR_CUR & FLASH_OPTSR_BCM4) {
+        HAL_FLASH_OB_Unlock();
+        FLASH->OPTSR_PRG &= ~FLASH_OPTSR_BCM4;
+        HAL_FLASH_OB_Launch();
+        HAL_FLASH_OB_Lock();
+        if (!(FLASH->OPTSR_CUR & FLASH_OPTSR_BCM4)) {
+            powerctrl_mcu_reset();
+        }
+    }
+}
+#endif
+
 #if !defined(STM32N6)
 
 #if !defined(STM32F0) && !defined(STM32L0) && !defined(STM32WB) && !defined(STM32WL)
