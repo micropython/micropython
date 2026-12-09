@@ -375,7 +375,7 @@ dispatch_loop:
 
                 ENTRY(MP_BC_LOAD_FAST_N): {
                     DECODE_UINT;
-                    obj_shared = fastn[-unum];
+                    obj_shared = fastn[-(mp_int_t)unum];
                     load_check:
                     if (obj_shared == MP_OBJ_NULL) {
                         local_name_error: {
@@ -390,7 +390,7 @@ dispatch_loop:
 
                 ENTRY(MP_BC_LOAD_DEREF): {
                     DECODE_UINT;
-                    obj_shared = mp_obj_cell_get(fastn[-unum]);
+                    obj_shared = mp_obj_cell_get(fastn[-(mp_int_t)unum]);
                     goto load_check;
                 }
 
@@ -465,13 +465,13 @@ dispatch_loop:
 
                 ENTRY(MP_BC_STORE_FAST_N): {
                     DECODE_UINT;
-                    fastn[-unum] = POP();
+                    fastn[-(mp_int_t)unum] = POP();
                     DISPATCH();
                 }
 
                 ENTRY(MP_BC_STORE_DEREF): {
                     DECODE_UINT;
-                    mp_obj_cell_set(fastn[-unum], POP());
+                    mp_obj_cell_set(fastn[-(mp_int_t)unum], POP());
                     DISPATCH();
                 }
 
@@ -507,20 +507,20 @@ dispatch_loop:
                 ENTRY(MP_BC_DELETE_FAST): {
                     MARK_EXC_IP_SELECTIVE();
                     DECODE_UINT;
-                    if (fastn[-unum] == MP_OBJ_NULL) {
+                    if (fastn[-(mp_int_t)unum] == MP_OBJ_NULL) {
                         goto local_name_error;
                     }
-                    fastn[-unum] = MP_OBJ_NULL;
+                    fastn[-(mp_int_t)unum] = MP_OBJ_NULL;
                     DISPATCH();
                 }
 
                 ENTRY(MP_BC_DELETE_DEREF): {
                     MARK_EXC_IP_SELECTIVE();
                     DECODE_UINT;
-                    if (mp_obj_cell_get(fastn[-unum]) == MP_OBJ_NULL) {
+                    if (mp_obj_cell_get(fastn[-(mp_int_t)unum]) == MP_OBJ_NULL) {
                         goto local_name_error;
                     }
-                    mp_obj_cell_set(fastn[-unum], MP_OBJ_NULL);
+                    mp_obj_cell_set(fastn[-(mp_int_t)unum], MP_OBJ_NULL);
                     DISPATCH();
                 }
 
@@ -821,7 +821,7 @@ unwind_jump:;
                 ENTRY(MP_BC_BUILD_TUPLE): {
                     MARK_EXC_IP_SELECTIVE();
                     DECODE_UINT;
-                    sp -= unum - 1;
+                    sp -= (mp_int_t)unum - 1;
                     SET_TOP(mp_obj_new_tuple(unum, sp));
                     DISPATCH();
                 }
@@ -829,7 +829,7 @@ unwind_jump:;
                 ENTRY(MP_BC_BUILD_LIST): {
                     MARK_EXC_IP_SELECTIVE();
                     DECODE_UINT;
-                    sp -= unum - 1;
+                    sp -= (mp_int_t)unum - 1;
                     SET_TOP(mp_obj_new_list(unum, sp));
                     DISPATCH();
                 }
@@ -851,7 +851,7 @@ unwind_jump:;
                 ENTRY(MP_BC_BUILD_SET): {
                     MARK_EXC_IP_SELECTIVE();
                     DECODE_UINT;
-                    sp -= unum - 1;
+                    sp -= (mp_int_t)unum - 1;
                     SET_TOP(mp_obj_new_set(unum, sp));
                     DISPATCH();
                 }
@@ -886,7 +886,7 @@ unwind_jump:;
                 ENTRY(MP_BC_STORE_COMP): {
                     MARK_EXC_IP_SELECTIVE();
                     DECODE_UINT;
-                    mp_obj_t obj = sp[-(unum >> 2)];
+                    mp_obj_t obj = sp[-(mp_int_t)(unum >> 2)];
                     if ((unum & 3) == 0) {
                         mp_obj_list_append(obj, sp[0]);
                         sp--;
@@ -906,7 +906,7 @@ unwind_jump:;
                     MARK_EXC_IP_SELECTIVE();
                     DECODE_UINT;
                     mp_unpack_sequence(sp[0], unum, sp);
-                    sp += unum - 1;
+                    sp += (mp_int_t)unum - 1;
                     DISPATCH();
                 }
 
