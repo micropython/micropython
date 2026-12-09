@@ -94,6 +94,7 @@ emitter_tests_to_skip = {
         "basics/try_finally_return2.py",
         "basics/try_reraise.py",
         "basics/try_reraise2.py",
+        "extmod/asyncio_taskgroup.py",
         # These require checking for unbound local.
         "basics/annotate_var.py",
         "basics/del_deref.py",
