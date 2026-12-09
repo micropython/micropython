@@ -1,4 +1,5 @@
-# Test Lock class
+# Test TaskGroup class
+# requires: async float
 
 import sys
 
@@ -251,7 +252,7 @@ async def test_taskgroup_07():
 
 async def test_taskgroup_08():
     if sys.implementation.name != "micropython":
-        print("Not handled: divide by zero")
+        print("Not handled: ZeroDivisionError")
 
     async def foo():
         await asyncio.sleep(0.1)
@@ -358,7 +359,7 @@ async def test_taskgroup_10():
 
 async def test_taskgroup_11():
     if sys.implementation.name != "micropython":
-        print("Not handled: divide by zero")
+        print("Not handled: ZeroDivisionError")
 
     async def foo():
         await asyncio.sleep(0.1)
@@ -396,7 +397,7 @@ async def test_taskgroup_11():
 
 async def test_taskgroup_12():
     if sys.implementation.name != "micropython":
-        print("Not handled: divide by zero")
+        print("Not handled: ZeroDivisionError")
 
     async def foo():
         await asyncio.sleep(0.1)
@@ -781,7 +782,7 @@ async def test_taskgroup_24():
 
 
 def exc_handler(loop, ctx):
-    print("Not handled:", str(ctx["exception"]))
+    print("Not handled:", type(ctx["exception"]).__name__)
 
 
 async def main():

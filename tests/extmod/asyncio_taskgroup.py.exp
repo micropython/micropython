@@ -25,7 +25,7 @@ D False
 CANCEL
 NUM 15
 --- 08
-Not handled: divide by zero
+Not handled: ZeroDivisionError
 D True
 ZERO
 --- 09
@@ -37,11 +37,11 @@ ZERO
 T1 0
 T2 0
 --- 11
-Not handled: divide by zero
+Not handled: ZeroDivisionError
 D True
 ZERO
 --- 12
-Not handled: divide by zero
+Not handled: ZeroDivisionError
 R True
 ZERO
 --- 13

@@ -1,4 +1,5 @@
 # Test passing bare sleep awaitables to TaskGroup.create_task.
+# requires: async float
 
 try:
     import asyncio
