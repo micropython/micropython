@@ -67,6 +67,7 @@ endif()
 
 set(MICROPY_SOURCE_PORT
     main.c
+    fatfs_port.c
     help.c
     machine_i2c.c
     machine_spi.c
