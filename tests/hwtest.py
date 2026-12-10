@@ -422,6 +422,12 @@ def main():
                         run_cmd + ["-d", "extmod_hardware"],
                         run_tests_target,
                     )
+                    if target.port == "alif":
+                        do_test(
+                            "alif_hardware" + run_name,
+                            run_cmd + ["-d", "ports/alif_hardware", "-e", "flash_test"],
+                            run_tests_target,
+                        )
                     if target.port == "pyboard":
                         do_test(
                             "stm32_hardware" + run_name,
