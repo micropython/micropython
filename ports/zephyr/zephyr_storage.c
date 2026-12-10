@@ -179,7 +179,7 @@ MP_DEFINE_CONST_OBJ_TYPE(
 #ifdef CONFIG_FLASH_MAP
 
 #define FLASH_AREA_DEFINE_LABEL(part) CONCAT(MP_QSTR_, DT_STRING_TOKEN(part, label))
-#define FLASH_AREA_DEFINE_NB(part) CONCAT(MP_QSTR_, DT_FIXED_PARTITION_ID(part))
+#define FLASH_AREA_DEFINE_NB(part) CONCAT(MP_QSTR_, DT_PARTITION_ID(part))
 
 #define FLASH_AREA_DEFINE_GETNAME(part) COND_CODE_1(DT_NODE_HAS_PROP(part, label), \
     (FLASH_AREA_DEFINE_LABEL(part)), (FLASH_AREA_DEFINE_NB(part)))
@@ -196,17 +196,17 @@ MP_DEFINE_CONST_OBJ_TYPE(
         {&mp_type_tuple}, \
         2, \
         { \
-            MP_ROM_INT(DT_FIXED_PARTITION_ID(part)), \
+            MP_ROM_INT(DT_PARTITION_ID(part)), \
             MP_ROM_INT(FLASH_AREA_GET_ERASE_SIZE(part)), \
         } \
     };
 
-#define FLASH_AREA_TUPLE(part) COND_CODE_1(DT_NODE_HAS_STATUS_OKAY(DT_MTD_FROM_FIXED_PARTITION(part)), \
+#define FLASH_AREA_TUPLE(part) COND_CODE_1(DT_NODE_HAS_STATUS_OKAY(DT_MTD_FROM_PARTITION(part)), \
     (FLASH_AREA_DEFINE_TUPLE(part)), ())
 
 #define FLASH_AREA_DEFINE_DEFINE(part) { MP_ROM_QSTR(FLASH_AREA_DEFINE_GETNAME(part)), MP_ROM_PTR(&flash_area_tuple_##part) },
 
-#define FLASH_AREA_DEFINE(part) COND_CODE_1(DT_NODE_HAS_STATUS_OKAY(DT_MTD_FROM_FIXED_PARTITION(part)), \
+#define FLASH_AREA_DEFINE(part) COND_CODE_1(DT_NODE_HAS_STATUS_OKAY(DT_MTD_FROM_PARTITION(part)), \
     (FLASH_AREA_DEFINE_DEFINE(part)), ())
 
 #define FOREACH_PARTITION(n) DT_FOREACH_CHILD(n, FLASH_AREA_DEFINE)
@@ -214,8 +214,11 @@ MP_DEFINE_CONST_OBJ_TYPE(
 
 const mp_obj_type_t zephyr_flash_area_type;
 
-// Generate tuple definitions for all partitions
+// Generate tuple definitions for all partitions:
+// - children of a "fixed-partitions" node
+// - standalone "zephyr,mapped-partition" nodes
 DT_FOREACH_STATUS_OKAY(fixed_partitions, FOREACH_PARTITION_TUPLE)
+DT_FOREACH_STATUS_OKAY(zephyr_mapped_partition, FLASH_AREA_TUPLE)
 
 typedef struct _zephyr_flash_area_obj_t {
     mp_obj_base_t base;
@@ -319,6 +322,7 @@ static MP_DEFINE_CONST_FUN_OBJ_3(zephyr_flash_area_ioctl_obj, zephyr_flash_area_
 static const mp_rom_map_elem_t zephyr_flash_areas_table[] = {
     /* Generate list of partition IDs from Zephyr Devicetree */
     DT_FOREACH_STATUS_OKAY(fixed_partitions, FOREACH_PARTITION)
+    DT_FOREACH_STATUS_OKAY(zephyr_mapped_partition, FLASH_AREA_DEFINE)
 };
 static MP_DEFINE_CONST_DICT(zephyr_flash_areas_dict, zephyr_flash_areas_table);
 
