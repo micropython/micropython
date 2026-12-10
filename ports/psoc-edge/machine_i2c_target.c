@@ -33,6 +33,7 @@
 // MicroPython includes
 #include "py/runtime.h"
 #include "py/mphal.h"
+#include "py/mperrno.h"
 #include "extmod/modmachine.h"
 
 // port-specific
@@ -338,7 +339,14 @@ static void mp_machine_i2c_target_event_callback(machine_i2c_target_irq_obj_t *i
     }
 }
 
+static void i2c_target_check_active(machine_i2c_target_obj_t *self) {
+    if (self->i2c_obj.scb_obj == NULL) {
+        mp_raise_OSError(MP_EPERM);
+    }
+}
+
 static size_t mp_machine_i2c_target_read_bytes(machine_i2c_target_obj_t *self, size_t len, uint8_t *buf) {
+    i2c_target_check_active(self);
     machine_i2c_target_data_t *data = &machine_i2c_target_data[i2c_get_id(&self->i2c_obj)];
     size_t read_len = 0;
 
@@ -365,6 +373,7 @@ static size_t mp_machine_i2c_target_read_bytes(machine_i2c_target_obj_t *self, s
 }
 
 static size_t mp_machine_i2c_target_write_bytes(machine_i2c_target_obj_t *self, size_t len, const uint8_t *buf) {
+    i2c_target_check_active(self);
     size_t write_len = 0;
 
     i2c_hw_target_irq_disable(&self->i2c_obj);
@@ -402,7 +411,7 @@ static const mp_arg_t allowed_args[] = {
 
 
 
-static void machine_i2c_target_init_impl(machine_i2c_target_obj_t **self_ptr, int i2c_id, size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
+static void machine_i2c_target_init_impl(machine_i2c_target_obj_t **self_ptr, bool *is_new_obj, int i2c_id, size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args, pos_args, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
@@ -443,6 +452,7 @@ static void machine_i2c_target_init_impl(machine_i2c_target_obj_t **self_ptr, in
         }
         self = *self_ptr;
     }
+    *is_new_obj = is_new;
 
     /* -- Reinitialization reset -- */
     /* For reused I2CTarget() object or init() path */
@@ -500,15 +510,19 @@ static mp_obj_t mp_machine_i2c_target_make_new(const mp_obj_type_t *type, size_t
     }
 
     machine_i2c_target_obj_t *self = NULL;
+    bool is_new_obj = false;
     mp_map_t kw_args;
     mp_map_init_fixed_table(&kw_args, n_kw, args + n_args);
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
-        machine_i2c_target_init_impl(&self, i2c_id, init_n_args, init_args, &kw_args);
+        machine_i2c_target_init_impl(&self, &is_new_obj, i2c_id, init_n_args, init_args, &kw_args);
         nlr_pop();
     } else {
         if (self != NULL) {
             mp_machine_i2c_target_deinit(self);
+            if (is_new_obj) {
+                machine_i2c_target_obj_free(self);
+            }
         }
         nlr_raise(nlr.ret_val);
     }
@@ -521,9 +535,17 @@ static void mp_machine_i2c_target_deinit(machine_i2c_target_obj_t *self) {
     i2c_free(&self->i2c_obj);
     i2c_target_buffer_free(&self->rx);
     i2c_target_buffer_free(&self->tx);
-    machine_i2c_target_obj_free(self);
 
     DEBUG_printf("I2C Target deinitialized\n");
+}
+
+void machine_i2c_target_deinit_all(void) {
+    for (uint8_t i = 0; i < MICROPY_PY_MACHINE_I2C_NUM_ENTRIES; i++) {
+        if (MP_STATE_PORT(machine_i2c_target_obj[i]) != NULL) {
+            mp_machine_i2c_target_deinit(MP_STATE_PORT(machine_i2c_target_obj[i]));
+            MP_STATE_PORT(machine_i2c_target_obj[i]) = NULL;
+        }
+    }
 }
 
 static void mp_machine_i2c_target_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
