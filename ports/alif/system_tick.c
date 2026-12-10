@@ -48,6 +48,15 @@ void system_tick_init(void) {
     NVIC_EnableIRQ(SysTick_IRQn);
 }
 
+void system_tick_irq_suspend(void) {
+    SysTick->CTRL &= ~SysTick_CTRL_TICKINT_Msk;
+    SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk;
+}
+
+void system_tick_irq_resume(void) {
+    SysTick->CTRL |= SysTick_CTRL_TICKINT_Msk;
+}
+
 void SysTick_Handler(void) {
     uint32_t uw_tick = system_tick_ms_counter + 1;
     system_tick_ms_counter = uw_tick;
@@ -110,7 +119,6 @@ void system_tick_wfe_with_timeout_us(uint32_t timeout_us) {
 // Channel 0 and 1 are cascaded to make a 64-bit counter.
 // Channel 2 is used for system_tick_wfe_with_timeout_us.
 // Channel 3 is used for system_tick_schedule_after_us.
-#define LPTIMER ((LPTIMER_Type *)LPTIMER_BASE)
 #define LPTIMER_CH_A (0)
 #define LPTIMER_CH_B (1)
 #define LPTIMER_CH_C (2)
@@ -146,6 +154,16 @@ void system_tick_init(void) {
 
     NVIC_ClearPendingIRQ(LPTIMER3_IRQ_IRQn);
     NVIC_SetPriority(LPTIMER3_IRQ_IRQn, IRQ_PRI_SYSTEM_TICK);
+    NVIC_EnableIRQ(LPTIMER3_IRQ_IRQn);
+}
+
+void system_tick_irq_suspend(void) {
+    NVIC_DisableIRQ(LPTIMER2_IRQ_IRQn);
+    NVIC_DisableIRQ(LPTIMER3_IRQ_IRQn);
+}
+
+void system_tick_irq_resume(void) {
+    NVIC_EnableIRQ(LPTIMER2_IRQ_IRQn);
     NVIC_EnableIRQ(LPTIMER3_IRQ_IRQn);
 }
 
@@ -240,11 +258,16 @@ void system_tick_schedule_after_us(uint32_t ticks_us) {
 
 #include "utimer.h"
 
-#define UTIMER ((UTIMER_Type *)UTIMER_BASE)
 #define UTIMER_CHANNEL (11)
 
 uint64_t system_core_clock_mhz;
 static volatile uint32_t system_tick_hi;
+
+// This is a copy of `utimer_clear_interrupt()` that does a write-1-to-clear instead of a
+// read-modify-write (the latter clears all active flags, which can lose an overflow event).
+static inline void utimer_clear_interrupt_write1(UTIMER_Type *utimer, uint8_t channel, uint8_t interrupt) {
+    utimer->UTIMER_CHANNEL_CFG[channel].UTIMER_CHAN_INTERRUPT = interrupt;
+}
 
 static void system_tick_nvic_config(unsigned int index) {
     NVIC_ClearPendingIRQ(UTIMER_IRQ0_IRQn + UTIMER_CHANNEL * 8 + index);
@@ -277,11 +300,21 @@ void system_tick_init(void) {
     UTIMER->UTIMER_CHANNEL_CFG[UTIMER_CHANNEL].UTIMER_COMPARE_CTRL_B |= COMPARE_CTRL_DRV_COMPARE_EN;
 }
 
+void system_tick_irq_suspend(void) {
+    NVIC_DisableIRQ(UTIMER_IRQ0_IRQn + UTIMER_CHANNEL * 8 + 4); // compare-B
+    NVIC_DisableIRQ(UTIMER_IRQ0_IRQn + UTIMER_CHANNEL * 8 + 7); // OVER_FLOW
+}
+
+void system_tick_irq_resume(void) {
+    NVIC_EnableIRQ(UTIMER_IRQ0_IRQn + UTIMER_CHANNEL * 8 + 4); // compare-B
+    NVIC_EnableIRQ(UTIMER_IRQ0_IRQn + UTIMER_CHANNEL * 8 + 7); // OVER_FLOW
+}
+
 // COMPARE_A_BUF1
 void UTIMER_IRQ90Handler(void) {
     uint32_t chan_interrupt = UTIMER->UTIMER_CHANNEL_CFG[UTIMER_CHANNEL].UTIMER_CHAN_INTERRUPT;
     if (chan_interrupt & CHAN_INTERRUPT_COMPARE_A_BUF1_MASK) {
-        utimer_clear_interrupt(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_A_BUF1_MASK);
+        utimer_clear_interrupt_write1(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_A_BUF1_MASK);
         __SEV();
     }
 }
@@ -290,7 +323,7 @@ void UTIMER_IRQ90Handler(void) {
 void UTIMER_IRQ92Handler(void) {
     uint32_t chan_interrupt = UTIMER->UTIMER_CHANNEL_CFG[UTIMER_CHANNEL].UTIMER_CHAN_INTERRUPT;
     if (chan_interrupt & CHAN_INTERRUPT_COMPARE_B_BUF1_MASK) {
-        utimer_clear_interrupt(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_B_BUF1_MASK);
+        utimer_clear_interrupt_write1(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_B_BUF1_MASK);
         utimer_mask_interrupt(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_B_BUF1_MASK);
         system_tick_schedule_callback();
         __SEV();
@@ -301,7 +334,7 @@ void UTIMER_IRQ92Handler(void) {
 void UTIMER_IRQ95Handler(void) {
     uint32_t chan_interrupt = UTIMER->UTIMER_CHANNEL_CFG[UTIMER_CHANNEL].UTIMER_CHAN_INTERRUPT;
     if (chan_interrupt & CHAN_INTERRUPT_OVER_FLOW_MASK) {
-        utimer_clear_interrupt(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_OVER_FLOW_MASK);
+        utimer_clear_interrupt_write1(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_OVER_FLOW_MASK);
         ++system_tick_hi;
     }
 }
@@ -337,7 +370,7 @@ void system_tick_wfe_with_timeout_us(uint32_t timeout_us) {
     // Set up the UTIMER compare interrupt to fire after the given timeout.
     uint32_t cntr = utimer_get_count(UTIMER, UTIMER_CHANNEL, UTIMER_CNTR);
     utimer_set_count(UTIMER, UTIMER_CHANNEL, UTIMER_COMPARE_A_BUF1, cntr + timeout_ticks);
-    utimer_clear_interrupt(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_A_BUF1_MASK);
+    utimer_clear_interrupt_write1(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_A_BUF1_MASK);
     utimer_unmask_interrupt(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_A_BUF1_MASK);
 
     // Wait for an event (or compare timeout event) if the timeout hasn't expired yet
@@ -362,7 +395,7 @@ void system_tick_schedule_after_us(uint32_t ticks_us) {
     // Set up the UTIMER compare interrupt to fire after the given timeout.
     uint32_t cntr = utimer_get_count(UTIMER, UTIMER_CHANNEL, UTIMER_CNTR);
     utimer_set_count(UTIMER, UTIMER_CHANNEL, UTIMER_COMPARE_B_BUF1, cntr + timeout_ticks);
-    utimer_clear_interrupt(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_B_BUF1_MASK);
+    utimer_clear_interrupt_write1(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_B_BUF1_MASK);
     utimer_unmask_interrupt(UTIMER, UTIMER_CHANNEL, CHAN_INTERRUPT_COMPARE_B_BUF1_MASK);
 
     // Handle the case of short timeouts.

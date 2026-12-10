@@ -29,6 +29,8 @@
 #include "py/mphal.h"
 #include "ospi_flash_settings.h"
 
+#define OSPI_XIP_SIZE (0x20000000)
+
 // Format of command, address and data phases.
 enum {
     OSPI_FLASH_OCTAL_MODE_SSS,
@@ -62,6 +64,7 @@ typedef struct _ospi_flash_settings_t {
     uint8_t octal_mode;
     bool rxds;
     bool bswap16;
+    bool cont_xfer;
     uint8_t inst_len;
     uint8_t xip_data_len;
     uint16_t read_sr;

@@ -107,7 +107,13 @@ static mp_obj_array_t *array_new(char typecode, size_t n) {
     o->typecode = typecode;
     o->free = 0;
     o->len = n;
-    o->items = m_new(byte, typecode_size * o->len);
+    #if MICROPY_PY_STRUCT_UNSAFE_TYPECODES
+    if (typecode == 'O' || typecode == 'P' || typecode == 'S') {
+        o->items = m_new(byte, typecode_size * o->len);
+        return o;
+    }
+    #endif
+    o->items = m_new_with_no_gc_pointers(byte, typecode_size * o->len);
     return o;
 }
 #endif
@@ -187,9 +193,11 @@ static mp_obj_t bytearray_make_new(const mp_obj_type_t *type_in, size_t n_args, 
     if (n_args == 0) {
         // no args: construct an empty bytearray
         return MP_OBJ_FROM_PTR(array_new(BYTEARRAY_TYPECODE, 0));
-    } else if (mp_obj_is_int(args[0])) {
+    }
+    mp_obj_t len_in = mp_obj_cast_to_native_base(args[0], MP_OBJ_FROM_PTR(&mp_type_int));
+    if (len_in != MP_OBJ_NULL) {
         // 1 arg, an integer: construct a blank bytearray of that length
-        mp_uint_t len = mp_obj_get_int(args[0]);
+        mp_uint_t len = mp_obj_get_int(len_in);
         mp_obj_array_t *o = array_new(BYTEARRAY_TYPECODE, len);
         // If this config is set then the GC clears all memory, so we don't need to.
         #if !MICROPY_GC_CONSERVATIVE_CLEAR

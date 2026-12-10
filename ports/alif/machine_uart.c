@@ -231,7 +231,7 @@ static void mp_machine_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_
     if (self->cts != NULL) {
         mp_printf(print, "cts=%q, ", mp_hal_pin_name(self->cts));
     }
-    mp_printf(print, "flow=", self->rts);
+    mp_printf(print, "flow=");
     if (self->flow == 0) {
         mp_printf(print, "0");
     } else {
@@ -444,9 +444,9 @@ static mp_int_t mp_machine_uart_any(machine_uart_obj_t *self) {
     return mp_uart_rx_any(self->uart_id);
 }
 
-// Since uart.write() waits up to the last byte, uart.txdone() always returns True.
+// Return true when the FIFO and TX output buffer are empty.
 static bool mp_machine_uart_txdone(machine_uart_obj_t *self) {
-    return !!mp_uart_tx_any(self->uart_id);
+    return mp_uart_tx_any(self->uart_id) == 0;
 }
 
 // Change the trigger for the UART IRQ.

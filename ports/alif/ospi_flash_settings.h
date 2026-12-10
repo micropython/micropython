@@ -35,6 +35,7 @@
     .octal_mode = OSPI_FLASH_OCTAL_MODE_DDD, \
     .rxds = true, \
     .bswap16 = true, \
+    .cont_xfer = true, \
     .inst_len = OSPI_INST_L_16bit, \
     .xip_data_len = OSPI_DATA_L_16bit, \
     .read_sr = 0x05fa, \
@@ -53,6 +54,7 @@
     .octal_mode = OSPI_FLASH_OCTAL_MODE_DDD, \
     .rxds = false, \
     .bswap16 = false, \
+    .cont_xfer = true, \
     .inst_len = OSPI_INST_L_8bit, \
     .xip_data_len = OSPI_DATA_L_8bit, \
     .read_sr = 0x05, \
@@ -71,6 +73,30 @@
     .octal_mode = OSPI_FLASH_OCTAL_MODE_DDD, \
     .rxds = false, \
     .bswap16 = false, \
+    .cont_xfer = true, \
+    .inst_len = OSPI_INST_L_8bit, \
+    .xip_data_len = OSPI_DATA_L_8bit, \
+    .read_sr = 0x05, \
+    .read_sr_dummy_cycles = 8, \
+    .write_en = 0x06, \
+    .read_id = 0x9f, \
+    .read_id_dummy_cycles = 8, \
+    .read_command = 0xfd, \
+    .write_command = 0xc2, \
+    .erase_command = 0x21, \
+    .power_down_command = 0xb9
+
+// ISSI IS25WX512.
+// Continuous transfer mode is disabled for this part.  If it's enabled the bus can
+// stall forever: after an XIP read of the last word of either 32MByte half of the
+// flash, a read of the same half issued within the continuous-transfer timeout (around
+// 100ns) stalls the AXI bus.
+#define OSPI_FLASH_SETTINGS_IS25WX512 \
+    .flash_init = ospi_flash_issi_init, \
+    .octal_mode = OSPI_FLASH_OCTAL_MODE_DDD, \
+    .rxds = false, \
+    .bswap16 = false, \
+    .cont_xfer = false, \
     .inst_len = OSPI_INST_L_8bit, \
     .xip_data_len = OSPI_DATA_L_8bit, \
     .read_sr = 0x05, \

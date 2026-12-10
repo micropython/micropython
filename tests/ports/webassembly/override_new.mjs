@@ -20,6 +20,14 @@ globalThis.MyClass2 = class {
     }
 };
 
+globalThis.MyClass3 = class {
+    static new(...args) {
+        console.log("MyClass3 new", args);
+        return 4;
+    }
+    dummy() {}
+};
+
 globalThis.myClass2Instance = new globalThis.MyClass2();
 
 mp.runPython(`
@@ -30,4 +38,6 @@ mp.runPython(`
 
     print(js.MyClass2.new())
     print(js.myClass2Instance.new())
+
+    print(js.MyClass3.new(1, 2, 3))
 `);

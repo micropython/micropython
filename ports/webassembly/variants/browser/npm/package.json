@@ -1,0 +1,20 @@
+{
+  "name": "@micropython/micropython-webassembly-browser",
+  "version": "@VERSION@",
+  "description": "MicroPython WebAssembly port, browser variant",
+  "main": "micropython.mjs",
+  "files": [
+    "micropython.mjs",
+    "micropython.wasm",
+    "settrace/micropython.mjs",
+    "settrace/micropython.wasm"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/micropython/micropython.git"
+  },
+  "keywords": [
+    "MicroPython"
+  ],
+  "license": "MIT"
+}

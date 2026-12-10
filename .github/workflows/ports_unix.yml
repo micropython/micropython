@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+    - name: Install packages
+      run: tools/ci.sh unix_minimal_setup
     - name: Build
       run: tools/ci.sh unix_minimal_build
     - name: Run main test suite
@@ -47,6 +49,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+    - name: Install packages
+      run: tools/ci.sh unix_standard_setup
     - name: Build
       run: tools/ci.sh unix_standard_build
     - name: Run main test suite
@@ -54,11 +58,15 @@ jobs:
     - name: Print failures
       if: failure()
       run: tests/run-tests.py --print-failures
+    - name: Run run-tests.py self-tests
+      run: python tests/test_run-tests.py
 
   standard_v2:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+    - name: Install packages
+      run: tools/ci.sh unix_standard_setup
     - name: Build
       run: tools/ci.sh unix_standard_v2_build
     - name: Run main test suite
@@ -71,6 +79,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+    - name: Install packages
+      run: tools/ci.sh unix_standard_setup
     - name: Build
       run: tools/ci.sh unix_standard_error_terse_build
     - name: Run main test suite
@@ -83,6 +93,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+    - name: Install packages
+      run: tools/ci.sh unix_standard_setup
     - name: Build
       run: tools/ci.sh unix_standard_error_none_build
     - name: Run main test suite
@@ -95,11 +107,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_coverage_setup
     - name: Build
@@ -136,11 +143,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_32bit_setup
     - name: Build
@@ -173,11 +175,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_32bit_setup
     - name: Build
@@ -192,11 +189,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_32bit_setup
     - name: Build
@@ -211,6 +203,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+    - name: Install packages
+      run: tools/ci.sh unix_float_setup
     - name: Build
       run: tools/ci.sh unix_float_build
     - name: Run main test suite
@@ -223,6 +217,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+    - name: Install packages
+      run: tools/ci.sh unix_standard_setup
     - name: Build
       run: tools/ci.sh unix_gil_enabled_build
     - name: Run main test suite
@@ -267,11 +263,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
+    - name: Install packages
+      run: tools/ci.sh unix_standard_setup
     - name: Build
       run: tools/ci.sh unix_settrace_stackless_build
     - name: Run main test suite
@@ -284,11 +277,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_32bit_setup
     - name: Build
@@ -305,7 +293,9 @@ jobs:
     - uses: actions/checkout@v7
     - uses: actions/setup-python@v7
       with:
-        python-version: '3.8'
+        # This is the only place where a similar version to the minimum noted in tests/README.md is currently
+        # tested. Actually specifying 3.8.2 here fails because macOS arm64 builds only start with 3.8.10.
+        python-version: '3.8.10'
     - name: Build
       run: tools/ci.sh unix_macos_build
     - name: Run tests
@@ -318,11 +308,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Cached MIPS toolchain
       id: mips_toolchain
       uses: actions/cache@v6
@@ -344,11 +329,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_qemu_arm_setup
     - name: Build
@@ -363,11 +343,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_qemu_riscv64_setup
     - name: Build
@@ -382,11 +357,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_qemu_loong64_setup
     - name: Build
@@ -398,14 +368,9 @@ jobs:
       run: tests/run-tests.py --print-failures
 
   qemu_x64:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_qemu_x64_setup
     - name: Build
@@ -420,11 +385,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_coverage_setup
     - name: Build
@@ -445,11 +405,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: actions/setup-python@v7
-      # Python 3.12 is the default for ubuntu-24.04, but that has compatibility issues with settrace tests.
-      # Can remove this step when ubuntu-latest uses a more recent Python 3.x as the default.
-      with:
-        python-version: '3.11'
     - name: Install packages
       run: tools/ci.sh unix_coverage_setup
     - name: Build

@@ -60,8 +60,8 @@ extern char mod_network_country_code[2];
 #define MICROPY_PY_NETWORK_HOSTNAME_MAX_LEN (32)
 #endif
 
-#if MICROPY_PY_NETWORK_NINAW10
-// This Network interface requires the extended socket state.
+#if MICROPY_PY_NETWORK_NINAW10 || (MICROPY_PY_NETWORK_WIZNET5K && !MICROPY_PY_LWIP)
+// These network interfaces require the extended socket state.
 #define MICROPY_PY_SOCKET_EXTENDED_STATE    (1)
 #endif
 
@@ -76,6 +76,7 @@ mp_obj_t mod_network_hostname(size_t n_args, const mp_obj_t *args);
 #if MICROPY_PY_LWIP
 
 #include "lwip/init.h"
+#include "lwip/ip_addr.h"
 
 #if MICROPY_PY_NETWORK_WIZNET5K
 mp_obj_t wiznet5k_get_active_spi(void);
@@ -98,6 +99,7 @@ mp_obj_t mod_network_ipconfig(size_t n_args, const mp_obj_t *args, mp_map_t *kwa
 mp_obj_t mod_network_nic_ipconfig(struct netif *netif, size_t n_args, const mp_obj_t *args, mp_map_t *kwargs);
 extern int mp_mod_network_prefer_dns_use_ip_version;
 #endif
+void lwip_parse_ip_addr(mp_obj_t obj_str, ip_addr_t *out_addr);
 #elif defined(MICROPY_PORT_NETWORK_INTERFACES)
 
 #if MICROPY_PY_NETWORK_NINAW10

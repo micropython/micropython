@@ -40,6 +40,27 @@ To generate the minified file `micropython.min.mjs`, run:
 
     $ make min
 
+Publishing to npm
+-----------------
+
+The `browser` variant is published to npm as
+`@micropython/micropython-webassembly-browser`. The package holds two
+builds, each a minified `micropython.mjs` with its `micropython.wasm`
+beside it: the variant as built at the top level, and in `settrace/` a
+build with `sys.settrace` support for debuggers. The JavaScript that
+Emscripten generates is specific to its `.wasm`, so each build ships
+its own.
+
+The package version is always given on the make command line. To build
+a package and inspect it without publishing:
+
+    $ make VARIANT=browser NPM_VERSION=1.30.0 npm_pack
+
+To publish, with the credentials of the npm account you are logged in
+to:
+
+    $ make VARIANT=browser NPM_VERSION=1.30.0 publish
+
 Variants
 --------
 
