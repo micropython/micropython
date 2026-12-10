@@ -9,12 +9,9 @@
 /delete-node/ &storage_partition;
 &flash0 {
 	partitions {
-		compatible = "fixed-partitions";
-		#address-cells = <1>;
-		#size-cells = <1>;
-
 		/* Storage slot: 424 KiB placed after slot0_partition. */
 		storage_partition: partition@70000 {
+			compatible = "zephyr,mapped-partition";
 			label = "storage";
 			reg = <0x00070000 DT_SIZE_K(424)>;
 		};

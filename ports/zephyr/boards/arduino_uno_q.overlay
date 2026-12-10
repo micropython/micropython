@@ -1,9 +1,8 @@
-# -----------------------------------------------------------------------------
-#
-# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
-# SPDX-License-Identifier: MIT
-#
-# -----------------------------------------------------------------------------
+/*
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ *
+ * SPDX-License-Identifier: MIT
+ */
 
 /*
  * MicroPython on Arduino UNO Q — DTS Overlay
@@ -15,11 +14,10 @@
  *    is the internal MCU↔QRB2210 UART, exposed as /dev/ttyHS1 on
  *    the Linux side at 115200 baud.
  *
- * 2. Storage partition: Adds a 256 KB littlefs partition for
- *    MicroPython's /flash filesystem. Placed at 0xF0000, after
- *    the existing scratch_partition (0xE0000, 64 KB). The region
- *    from 0xF0000 to 0x200000 (1088 KB) is unused in the stock
- *    partition layout.
+ * 2. Storage partition: Replaces the stock storage_partition
+ *    (0xE0000, 128 KB) with a 256 KB littlefs partition at 0xF0000
+ *    for MicroPython's /flash filesystem.  The region from 0xF0000
+ *    to 0x200000 (1088 KB) is unused in the stock partition layout.
  *
  * 3. FSTAB entry: Registers the storage partition with Zephyr's
  *    filesystem table so that zephyr.FileSystem("/flash") works from
@@ -28,10 +26,10 @@
  *
  * Flash layout (2 MB total):
  *   0x00000 - 0x0FFFF  boot_partition     64 KB  (MCUboot, stock)
- *   0x10000 - 0x7FFFF  slot0_partition   448 KB  (primary image, stock)
- *   0x80000 - 0xDFFFF  slot1_partition   384 KB  (secondary image, stock)
- *   0xE0000 - 0xEFFFF  scratch_partition  64 KB  (MCUboot swap, stock)
- *   0xF0000 - 0x12FFFF storage_partition 256 KB  (MicroPython /flash) <- added
+ *   0x10000 - 0x77FFF  slot0_partition   416 KB  (primary image, stock)
+ *   0x78000 - 0xDFFFF  slot1_partition   416 KB  (secondary image, stock)
+ *   0xE0000 - 0xEFFFF  (unused)           64 KB
+ *   0xF0000 - 0x12FFFF storage_partition 256 KB  (MicroPython /flash) <- replaced
  *   0x130000 - 0x1FFFFF (unused)         832 KB
  */
 
@@ -58,14 +56,13 @@
 	current-speed = <115200>;
 };
 
+/delete-node/ &storage_partition;
+
 &flash0 {
 	partitions {
-		compatible = "fixed-partitions";
-		#address-cells = <1>;
-		#size-cells = <1>;
-
 		/* 256 KB littlefs partition for MicroPython /flash filesystem */
 		storage_partition: partition@f0000 {
+			compatible = "zephyr,mapped-partition";
 			label = "storage";
 			reg = <0x000f0000 DT_SIZE_K(256)>;
 		};
