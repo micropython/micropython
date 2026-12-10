@@ -1274,8 +1274,17 @@ class RawCodeNative(RawCode):
         elif (
             MP_NATIVE_ARCH_ARMV6M <= config.native_arch <= MP_NATIVE_ARCH_ARMV7EMDP
         ) or MP_NATIVE_ARCH_RV32IMC <= config.native_arch <= MP_NATIVE_ARCH_RV64IMC:
-            # ARMVxxM or RV{32,64}IMC -- two byte align.
-            self.fun_data_attributes += " __attribute__ ((aligned (2)))"
+            if kind == MP_CODE_NATIVE_PY:
+                # Native Python code starts with a machine word that is read
+                # directly (see mp_obj_fun_native_get_prelude_ptr), and not all
+                # of these targets support unaligned access -- word align.
+                if config.native_arch == MP_NATIVE_ARCH_RV64IMC:
+                    self.fun_data_attributes += " __attribute__ ((aligned (8)))"
+                else:
+                    self.fun_data_attributes += " __attribute__ ((aligned (4)))"
+            else:
+                # ARMVxxM or RV{32,64}IMC -- two byte align.
+                self.fun_data_attributes += " __attribute__ ((aligned (2)))"
 
     def disassemble(self):
         fun_data = self.fun_data
