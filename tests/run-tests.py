@@ -412,22 +412,37 @@ def run_micropython(pyb, args, test, is_special=False, is_feature_check=False):
                         # in case pty module is not available, like on Windows
                         return b"SKIP\n"
                     import select
+                    import time
 
                     # Even though these might have the pty module, it's unlikely to function.
                     if sys.platform in ["win32", "msys", "cygwin"]:
                         return b"SKIP\n"
 
-                    # Timeout for waiting on PTY output.  When this expires
-                    # the target is expected to have finished executing the
-                    # previous input line and switched the terminal back to
-                    # raw mode, otherwise the kernel may echo the next input
-                    # line it receives and corrupt the captured output.  So
-                    # this must be generous enough to cover a slow target, eg
-                    # running under QEMU emulation.
+                    import termios
+
+                    # Timeout for waiting on PTY output.  The target's output
+                    # is complete when nothing arrives within this window.
                     PTY_TIMEOUT = 0.05
 
-                    def get(required=False):
+                    # The next input line must only be sent once the target
+                    # has finished executing the previous one and switched the
+                    # terminal back to raw mode, otherwise the kernel echoes
+                    # the line and corrupts the captured output.  A target
+                    # running under QEMU emulation can be silent for much
+                    # longer than PTY_TIMEOUT while still executing, so check
+                    # the terminal mode, but don't wait forever.
+                    PTY_IDLE_TIMEOUT = 10
+
+                    def target_idle():
+                        # The target turns off canonical mode while it waits
+                        # for input, and restores it to execute code.
+                        if p.poll() is not None:
+                            return True
+                        return not termios.tcgetattr(slave)[3] & termios.ICANON
+
+                    def get(required=False, wait_idle=True):
                         rv = b""
+                        t_end = time.monotonic() + PTY_IDLE_TIMEOUT
                         while True:
                             ready = select.select([master], [], [], PTY_TIMEOUT)
                             if ready[0] == [master]:
@@ -435,18 +450,19 @@ def run_micropython(pyb, args, test, is_special=False, is_feature_check=False):
                                 # then repeat the wait and keep accumulating
                                 # in case more output follows.
                                 rv += os.read(master, 1024)
-                            else:
-                                # No output within the window.
-                                if not required or rv:
-                                    return rv
+                            elif required and not rv:
+                                # No output yet, but some is required.
+                                pass
+                            elif not wait_idle or target_idle() or time.monotonic() > t_end:
+                                return rv
 
-                    def send_get(what):
+                    def send_get(what, wait_idle=True):
                         # Detect hex {\x00} pattern and convert to ctrl-key codes.
                         ctrl_code = lambda m: bytes([int(m.group(1), 16)])
                         what = re.sub(rb"{\\x(\d\d)}", ctrl_code, what)
 
                         os.write(master, what)
-                        return get()
+                        return get(wait_idle=wait_idle)
 
                     def send_ctrl_c():
                         # Send \x03 without trailing newline and wait for
@@ -493,7 +509,8 @@ def run_micropython(pyb, args, test, is_special=False, is_feature_check=False):
                                 import signal
 
                                 parts = []
-                                for line in f:
+                                lines = f.readlines()
+                                for i, line in enumerate(lines):
                                     if b"{\\x03}" in line:
                                         if use_sigint_kill:
                                             os.kill(p.pid, signal.SIGINT)
@@ -501,7 +518,12 @@ def run_micropython(pyb, args, test, is_special=False, is_feature_check=False):
                                         else:
                                             parts.append(send_ctrl_c())
                                     else:
-                                        parts.append(send_get(line))
+                                        # The line before a Ctrl-C is meant to
+                                        # still be executing when it's sent.
+                                        interrupted = (
+                                            i + 1 < len(lines) and b"{\\x03}" in lines[i + 1]
+                                        )
+                                        parts.append(send_get(line, wait_idle=not interrupted))
                                 output_mupy = banner + b"".join(parts)
                             else:
                                 output_mupy = banner + b"".join(send_get(line) for line in f)
