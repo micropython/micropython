@@ -40,7 +40,8 @@ elif "samd" in sys.platform:
 elif "zephyr" in sys.platform:
     bit_margin = 1
     if "frdm_k64f" in sys.implementation._machine:
-        timing_margin_us = 1200
+        initial_delay_ms = 20  # UART may send idle frame after init, so wait for that
+        timing_margin_us = 300
     elif "nucleo_wb55rg" in sys.implementation._machine:
         timing_margin_us = 400
 
