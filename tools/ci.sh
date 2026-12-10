@@ -1268,9 +1268,9 @@ function ci_windows_build {
 ########################################################################################
 # ports/zephyr
 
-ZEPHYR_DOCKER_VERSION=v0.29.2
+ZEPHYR_DOCKER_VERSION=v0.30.0
 ZEPHYR_SDK_VERSION=1.0.1
-ZEPHYR_VERSION=v4.4.0
+ZEPHYR_VERSION=v4.5.0
 
 function ci_zephyr_setup {
     IMAGE=ghcr.io/zephyrproject-rtos/ci:${ZEPHYR_DOCKER_VERSION}
