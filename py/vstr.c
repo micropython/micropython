@@ -98,7 +98,7 @@ char *vstr_extend(vstr_t *vstr, size_t size) {
         // be there, so the only safe option is to raise an exception.
         mp_raise_msg(&mp_type_RuntimeError, NULL);
     }
-    char *new_buf = m_renew(char, vstr->buf, vstr->alloc, vstr->alloc + size);
+    char *new_buf = m_renew_with_no_gc_pointers(char, vstr->buf, vstr->alloc, vstr->alloc + size);
     char *p = new_buf + vstr->alloc;
     vstr->alloc += size;
     vstr->buf = new_buf;
@@ -117,7 +117,7 @@ static void vstr_ensure_extra(vstr_t *vstr, size_t size) {
         needed = MAX(needed, vstr->alloc + (vstr->alloc >> MICROPY_ALLOC_VSTR_GROWTH_SHIFT));
         #endif
         size_t new_alloc = ROUND_ALLOC(needed);
-        char *new_buf = m_renew(char, vstr->buf, vstr->alloc, new_alloc);
+        char *new_buf = m_renew_with_no_gc_pointers(char, vstr->buf, vstr->alloc, new_alloc);
         vstr->alloc = new_alloc;
         vstr->buf = new_buf;
     }

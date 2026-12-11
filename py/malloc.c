@@ -178,6 +178,24 @@ void *m_realloc(void *ptr, size_t new_num_bytes)
     return new_ptr;
 }
 
+#if MICROPY_GC_ENABLE_CONTAINS_NO_GC_POINTERS
+#if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+void *m_realloc_with_no_gc_pointers(void *ptr, size_t old_num_bytes, size_t new_num_bytes)
+#else
+void *m_realloc_with_no_gc_pointers(void *ptr, size_t new_num_bytes)
+#endif
+{
+    if (ptr == NULL) {
+        return m_malloc_with_no_gc_pointers(new_num_bytes);
+    }
+    #if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+    return m_realloc(ptr, old_num_bytes, new_num_bytes);
+    #else
+    return m_realloc(ptr, new_num_bytes);
+    #endif
+}
+#endif
+
 #if MICROPY_MALLOC_USES_ALLOCATED_SIZE
 void *m_realloc_maybe(void *ptr, size_t old_num_bytes, size_t new_num_bytes, bool allow_move)
 #else

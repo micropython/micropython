@@ -21,6 +21,13 @@ for i in range(50):
 else:
     print("array ok")
 
+a = array.array("O")
+for i in range(50):
+    a.append([i, bytearray(5)])
+    gc.collect()
+    junk = [bytearray(16) for _ in range(50)]
+print(all(a[i][0] == i and len(a[i]) == 2 for i in range(50)))
+
 b = struct.pack("O", [1, 2, 3, bytearray(40)])
 for i in range(50):
     gc.collect()
