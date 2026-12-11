@@ -2,6 +2,7 @@ import binascii
 import errno
 import hashlib
 import os
+import posixpath
 import sys
 import tempfile
 import zlib
