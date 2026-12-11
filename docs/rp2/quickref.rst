@@ -326,6 +326,32 @@ SPI above::
     spi = SPI(1, 10_000_000, sck=Pin(14), mosi=Pin(15), miso=Pin(12))
     spi = SPI(0, baudrate=80_000_000, polarity=0, phase=0, bits=8, sck=Pin(6), mosi=Pin(7), miso=Pin(4))
 
+PIO SPI bus
+-----------
+
+``machine.PIOSPI`` runs an SPI bus on a PIO state machine, so like software SPI
+it works on any pins, but it is much faster.  It has the same methods as the
+other SPI classes, and supports SPI mode 0 (``polarity=0, phase=0``) with 8-bit,
+MSB-first transfers::
+
+    from machine import Pin, PIOSPI
+
+    spi = PIOSPI(10_000_000, sck=Pin(2), mosi=Pin(3), miso=Pin(4))
+
+Given ``data`` instead of ``mosi`` and ``miso``, it drives 2 or 4 consecutive
+data lines in turn, as dual or quad SPI.  Each transfer then either writes on
+all the lines or reads on all of them: ``write()`` writes, while ``read()`` and
+``readinto()`` read and ignore the byte to write::
+
+    qspi = PIOSPI(20_000_000, sck=Pin(17), data=(Pin(18), Pin(19), Pin(20), Pin(21)))
+    qspi.write(b'\x01\x02')  # 2 bytes at 4 bits per clock
+    buf = qspi.read(4)       # 4 bytes at 4 bits per clock
+
+Each bus takes one state machine and up to 7 instructions of PIO memory, and the
+baudrate is limited to a quarter of the system clock.  Creating a bus on the
+same pins again returns the existing one.  As with the other SPI classes, chip
+select is left to the caller.
+
 Software I2C bus
 ----------------
 
