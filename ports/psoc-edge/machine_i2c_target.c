@@ -411,7 +411,7 @@ static const mp_arg_t allowed_args[] = {
 
 
 
-static void machine_i2c_target_init_impl(machine_i2c_target_obj_t **self_ptr, bool *is_new_obj, int i2c_id, size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
+static void machine_i2c_target_init_impl(machine_i2c_target_obj_t **self_ptr, int i2c_id, size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all(n_args, pos_args, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
@@ -452,7 +452,6 @@ static void machine_i2c_target_init_impl(machine_i2c_target_obj_t **self_ptr, bo
         }
         self = *self_ptr;
     }
-    *is_new_obj = is_new;
 
     /* -- Reinitialization reset -- */
     /* For reused I2CTarget() object or init() path */
@@ -472,18 +471,18 @@ static void machine_i2c_target_init_impl(machine_i2c_target_obj_t **self_ptr, bo
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
         mp_hal_periph_pins_af_init(i2c_pins_af_config, I2C_NUM_PINS);
-        bool is_new;
-        i2c_alloc(&self->i2c_obj, fn_unit, self, machine_i2c_target_scb_isr, &is_new);
-        if (!is_new) {
+        bool is_scb_new;
+        i2c_alloc(&self->i2c_obj, fn_unit, self, machine_i2c_target_scb_isr, &is_scb_new);
+        if (!is_scb_new) {
             i2c_hw_deinit(&self->i2c_obj);
         }
         machine_i2c_target_hw_init(self);
         nlr_pop();
     } else {
-        // Ensure partially-initialized instances are fully released on init failure.
-        i2c_target_buffer_free(&self->rx);
-        i2c_target_buffer_free(&self->tx);
-        i2c_hw_deinit(&self->i2c_obj);
+        mp_machine_i2c_target_deinit(self);
+        if (is_new) {
+            machine_i2c_target_obj_free(self);
+        }
         nlr_raise(nlr.ret_val);
     }
 }
@@ -510,22 +509,9 @@ static mp_obj_t mp_machine_i2c_target_make_new(const mp_obj_type_t *type, size_t
     }
 
     machine_i2c_target_obj_t *self = NULL;
-    bool is_new_obj = false;
     mp_map_t kw_args;
     mp_map_init_fixed_table(&kw_args, n_kw, args + n_args);
-    nlr_buf_t nlr;
-    if (nlr_push(&nlr) == 0) {
-        machine_i2c_target_init_impl(&self, &is_new_obj, i2c_id, init_n_args, init_args, &kw_args);
-        nlr_pop();
-    } else {
-        if (self != NULL) {
-            mp_machine_i2c_target_deinit(self);
-            if (is_new_obj) {
-                machine_i2c_target_obj_free(self);
-            }
-        }
-        nlr_raise(nlr.ret_val);
-    }
+    machine_i2c_target_init_impl(&self, i2c_id, init_n_args, init_args, &kw_args);
 
     return MP_OBJ_FROM_PTR(self);
 }
