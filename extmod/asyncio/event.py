@@ -3,6 +3,13 @@
 
 from . import core
 
+try:
+    from _asyncio import wake as _wake
+except ImportError:
+
+    def _wake():
+        pass
+
 
 # Event class for primitive events that can be waited on, set, and cleared
 class Event:
@@ -53,6 +60,8 @@ try:
 
         def set(self, /):
             self.state = 1
+            # Wake the event loop if it waits on another core.
+            _wake()
 
         def clear(self, /):
             self.state = 0
