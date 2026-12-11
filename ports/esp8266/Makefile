@@ -54,6 +54,8 @@ BTREE_DEFS_EXTRA = -DMICROPY_BERKELEY_DB_DEFPSIZE=1024 -DMICROPY_BERKELEY_DB_MIN
 
 FROZEN_MANIFEST ?= boards/manifest.py
 
+CSUPEROPT ?= -Os
+
 # include py core make definitions
 include $(TOP)/py/py.mk
 include $(TOP)/extmod/extmod.mk
