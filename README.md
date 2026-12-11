@@ -93,7 +93,7 @@ Contributing
 
 MicroPython is an open-source project and welcomes contributions. To be
 productive, please be sure to follow the
-[Contributors' Guidelines](https://github.com/micropython/micropython/wiki/ContributorGuidelines)
+[Contributing Guide](https://github.com/micropython/micropython/blob/master/CONTRIBUTING.md)
 and the [Code Conventions](https://github.com/micropython/micropython/blob/master/CODECONVENTIONS.md).
 Note that MicroPython is licenced under the MIT license, and all contributions
 should follow this license.

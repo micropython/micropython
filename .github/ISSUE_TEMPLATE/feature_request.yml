@@ -49,7 +49,7 @@ body:
       description: |
         What is your suggestion for implementing this feature?
 
-        (See also: [How to sponsor](https://github.com/sponsors/micropython#sponsors), [How to submit a Pull Request](https://github.com/micropython/micropython/wiki/ContributorGuidelines).)
+        (See also: [How to sponsor](https://github.com/sponsors/micropython#sponsors), [Contributing Guide including Pull Requests](https://github.com/micropython/micropython/blob/master/CONTRIBUTING.md).)
       options:
         - I hope the MicroPython maintainers or community will implement this feature
         - I intend to implement this feature and would submit a Pull Request if desirable
