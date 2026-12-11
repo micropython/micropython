@@ -37,6 +37,7 @@
 
 #include "fsl_gpio.h"
 #include "fsl_iomuxc.h"
+#include CLOCK_CONFIG_H
 
 // The ADC class doesn't have any constants for this port.
 #define MICROPY_PY_MACHINE_ADC_CLASS_CONSTANTS
@@ -53,6 +54,8 @@ typedef struct _machine_adc_obj_t {
     uint8_t channel;
     uint8_t channel_group;
     uint16_t resolution;
+    uint32_t sample_ns;
+    uint32_t adc_cfg_reg;
 } machine_adc_obj_t;
 
 static ADC_Type *const adc_bases[] = ADC_BASE_PTRS;
@@ -70,23 +73,31 @@ static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_p
                 #if defined(MIMXRT117x_SERIES)
                 ", channel_input=%u"
                 #endif
-                ")",
+                ", sample_ns=%u)",
                 i,
                 self->channel
                 #if defined(MIMXRT117x_SERIES)
                 , self->channel_group
                 #endif
-                );
+                , self->sample_ns);
             break;
         }
     }
 }
 
 static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
-    mp_arg_check_num(n_args, n_kw, 1, 1, false);
+    enum { ARG_pin, ARG_sample_ns};
+    static const mp_arg_t allowed_args[] = {
+        { MP_QSTR_pin,       MP_ARG_REQUIRED | MP_ARG_OBJ },
+        { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 600} },
+    };
+
+    // Parse the arguments.
+    mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     // Unpack and check parameter
-    const machine_pin_obj_t *pin = pin_find(all_args[0]);
+    const machine_pin_obj_t *pin = pin_find(args[ARG_pin].u_obj);
 
     if (pin->adc_list_len == 0) {
         mp_raise_msg_varg(&mp_type_ValueError, MP_ERROR_TEXT("Pin(%q) does not have ADC capabilities"), pin->name);
@@ -98,13 +109,57 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
     uint8_t channel_group = pin->adc_list[0].channel_group;
 
     // Create ADC Instance
-    machine_adc_obj_t *o = mp_obj_malloc(machine_adc_obj_t, &machine_adc_type);
-    o->adc = adc_instance;
-    o->channel = (uint8_t)channel;
-    o->channel_group = channel_group;
-    o->resolution = 4096;  // NOTE: currently only 12bit resolution supported
+    machine_adc_obj_t *self = mp_obj_malloc(machine_adc_obj_t, &machine_adc_type);
+    self->adc = adc_instance;
+    self->channel = (uint8_t)channel;
+    self->channel_group = channel_group;
+    self->resolution = 4096;  // NOTE: currently only 12bit resolution supported
 
-    return MP_OBJ_FROM_PTR(o);
+    // get sample_ns
+    self->sample_ns = args[ARG_sample_ns].u_int;
+
+    #if defined(MIMXRT117x_SERIES)
+    // Configure sample_ns
+    // Assume about 20 MHz ADC clock
+    #define NS_PER_CLOCK  (50)
+    #define NS_SAMPLE_OFFSET ((NS_PER_CLOCK * 7) / 2)
+
+    uint32_t adc_cfg_reg = 0;
+    if (self->sample_ns > NS_SAMPLE_OFFSET) {
+        uint32_t num = (self->sample_ns - NS_SAMPLE_OFFSET) / NS_PER_CLOCK;
+        for (; num > 1 && adc_cfg_reg < 7; num >>= 1) {
+            adc_cfg_reg += 1;
+        }
+        self->sample_ns = (1 << adc_cfg_reg) * NS_PER_CLOCK + NS_SAMPLE_OFFSET;
+    } else {
+        self->sample_ns = NS_SAMPLE_OFFSET;
+    }
+    self->adc_cfg_reg = adc_cfg_reg;
+    #else
+    // Configure sample_ns
+    uint32_t ns_per_clock = (uint32_t)(1.0E9 / (CLOCK_GetFreq(kCLOCK_IpgClk) / 16.0));
+    uint32_t adc_clk_cycles = self->sample_ns / ns_per_clock;
+    if (adc_clk_cycles < 2) {
+        adc_clk_cycles = 2;
+    }
+    if (adc_clk_cycles > 24) {
+        adc_clk_cycles = 24;
+    }
+    if (adc_clk_cycles < 12) {
+        uint32_t n = (adc_clk_cycles / 2 - 1);
+        if (n > 3) {
+            n = 3;
+        }
+        self->adc_cfg_reg = n << ADC_CFG_ADSTS_SHIFT;
+        self->sample_ns = (n + 1) * 2 * ns_per_clock;
+    } else {
+        uint32_t n = (adc_clk_cycles - 8) / 4 - 1;
+        self->adc_cfg_reg = (n << ADC_CFG_ADSTS_SHIFT) | ADC_CFG_ADLSMP_MASK;
+        self->sample_ns = (n + 3) * 4 * ns_per_clock;
+    }
+    #endif
+
+    return MP_OBJ_FROM_PTR(self);
 }
 
 // read_u16()
@@ -117,6 +172,7 @@ static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
     LPADC_GetDefaultConvCommandConfig(&adc_config);
     adc_config.channelNumber = self->channel;
     adc_config.sampleScaleMode = kLPADC_SamplePartScale;
+    adc_config.sampleTimeMode = self->adc_cfg_reg;
     if (self->channel_group == 0) {
         adc_config.sampleChannelMode = kLPADC_SampleChannelSingleEndSideA;
     } else {
@@ -150,6 +206,9 @@ void machine_adc_init(void) {
 #else
 
 static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
+    // Set the sample time
+    self->adc->CFG = (self->adc->CFG & ~(ADC_CFG_ADLSMP_MASK | ADC_CFG_ADSTS_MASK)) |
+        self->adc_cfg_reg;
     // Initiate conversion
     adc_channel_config_t channel_config = {
         .channelNumber = self->channel,
@@ -174,6 +233,8 @@ void machine_adc_init(void) {
         // Configure ADC perpheral
         adc_config_t config;
         ADC_GetDefaultConfig(&config);
+        config.clockSource = kADC_ClockSourceIPGDiv2; // Set the clock to IPG/16
+        config.clockDriver = kADC_ClockDriver8;
         ADC_Init(adc_instance, &config);
 
         // Perform calibration
