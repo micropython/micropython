@@ -440,6 +440,7 @@ def create_test_list(test_filenames: [str]) -> [Test]:
 # Print a summary of the results and save them to a JSON file.
 # Returns True if everything succeeded, False otherwise.
 def create_test_report(args, test_results, testcase_count=None):
+    generated_tests = list(r for r in test_results if r[1] == "gen")
     passed_tests = list(r for r in test_results if r[1] == "pass")
     skipped_tests = list(r for r in test_results if r[1] == "skip" and r[2] != "too large")
     skipped_tests_too_large = list(
@@ -451,7 +452,9 @@ def create_test_report(args, test_results, testcase_count=None):
     if dry_run:
         found_tests = list(r for r in test_results if r[1] == "found")
 
-    num_tests_performed = len(passed_tests) + len(failed_tests) + len(ignored_tests)
+    num_tests_performed = (
+        len(generated_tests) + len(passed_tests) + len(failed_tests) + len(ignored_tests)
+    )
 
     if dry_run:
         print("{} tests found".format(len(found_tests)))
@@ -461,7 +464,15 @@ def create_test_report(args, test_results, testcase_count=None):
             testcase_count_info = " ({} individual testcases)".format(testcase_count)
         print("{} tests performed{}".format(num_tests_performed, testcase_count_info))
 
-        print("{} tests passed".format(len(passed_tests)))
+        if len(generated_tests) > 0:
+            print(
+                "{} exp files generated: {}".format(
+                    len(generated_tests),
+                    " ".join("{}".format(t[2]) for t in generated_tests),
+                )
+            )
+        else:
+            print("{} tests passed".format(len(passed_tests)))
 
     if len(ignored_tests) > 0:
         print(
