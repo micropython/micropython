@@ -237,7 +237,10 @@ void ble_uart_init0(void) {
 
     ble_uart_peripheral.conn_handle = 0xFFFF;
 
-    static char device_name[] = "mpus";
+    // The name shares the advertisement with the flags (3 bytes) and the
+    // 128-bit service UUID (18 bytes), which leaves 8 bytes for it.
+    MP_STATIC_ASSERT(sizeof(MICROPY_PY_BLUETOOTH_DEFAULT_GAP_NAME) - 1 <= 8);
+    static char device_name[] = MICROPY_PY_BLUETOOTH_DEFAULT_GAP_NAME;
 
     // Not on the heap: nothing there would keep the list alive, while it is
     // used again to advertise after each disconnect.
