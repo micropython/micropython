@@ -54,7 +54,11 @@
 
 TaskHandle_t mp_main_task_handle;
 
-static uint8_t stdin_ringbuf_array[260];
+#ifndef MICROPY_HW_STDIN_BUFFER_LEN
+#define MICROPY_HW_STDIN_BUFFER_LEN 260
+#endif
+
+static uint8_t stdin_ringbuf_array[MICROPY_HW_STDIN_BUFFER_LEN];
 ringbuf_t stdin_ringbuf = {stdin_ringbuf_array, sizeof(stdin_ringbuf_array), 0, 0};
 
 portMUX_TYPE mp_atomic_mux = portMUX_INITIALIZER_UNLOCKED;
