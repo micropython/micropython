@@ -135,6 +135,8 @@ parameter should be `id`.
          and network mask as ``(ip, subnet)``-tuple, regardless of how this
          address was obtained. This method can be used to set a static IPv4
          address either as ``(ip, subnet)``-tuple or in CIDR-notation.
+         On some ports setting a static address also stops the DHCP client.
+         To go back to using DHCP, set ``dhcp4=True``.
        * ``addr6`` (e.g. ``fe80::1234:5678``) obtain a list of current IPv6
          addresses as ``(ip, state, preferred_lifetime, valid_lifetime)``-tuple.
          This include link-local, slaac and static addresses.
