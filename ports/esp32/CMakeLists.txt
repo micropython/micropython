@@ -50,6 +50,38 @@ elseif (NOT MICROPY_FROZEN_MANIFEST)
     set(MICROPY_FROZEN_MANIFEST ${CMAKE_CURRENT_LIST_DIR}/boards/manifest.py)
 endif()
 
+# This contains the early initialisation code to set up MicroPython usermod
+# enumeration.  Due to how things are set up, enumeration needs to take place
+# *before* combining SDKCONFIG fragments for ESP-IDF to resolve and use,
+# otherwise usermods won't be able to provide any SDKCONFIG fragments of their
+# own to the build.
+
+# Set location of base MicroPython directory.
+if(NOT MICROPY_DIR)
+    get_filename_component(MICROPY_DIR ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
+endif()
+
+# Set location of the ESP32 port directory.
+if(NOT MICROPY_PORT_DIR)
+    get_filename_component(MICROPY_PORT_DIR ${MICROPY_DIR}/ports/esp32 ABSOLUTE)
+endif()
+
+# Include core source components.
+include(${MICROPY_DIR}/py/py.cmake)
+
+# To maintain compatibility with existing command line invocations this has to
+# occur from inside `ports/esp32/main`.
+
+# CMAKE_BUILD_EARLY_EXPANSION is set during the component-discovery phase of
+# `idf.py build`, so none of the extmod/usermod (and in reality, most of the
+# micropython) rules need to happen. Specifically, you cannot invoke add_library.
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    set(OLD_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+    set(CMAKE_CURRENT_SOURCE_DIR "${MICROPY_PORT_DIR}/main")
+    include(${MICROPY_DIR}/py/usermod.cmake)
+    set(CMAKE_CURRENT_SOURCE_DIR "${OLD_SOURCE_DIR}")
+endif()
+
 # Concatenate all sdkconfig files into a combined one for the IDF to use.
 file(WRITE ${CMAKE_BINARY_DIR}/sdkconfig.combined.in "")
 foreach(SDKCONFIG_DEFAULT ${SDKCONFIG_DEFAULTS})

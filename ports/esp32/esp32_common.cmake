@@ -4,16 +4,6 @@
 # (or included from an out-of-tree main component CMakeLists.txt for out-of-tree
 # builds.)
 
-# Set location of base MicroPython directory.
-if(NOT MICROPY_DIR)
-    get_filename_component(MICROPY_DIR ${CMAKE_CURRENT_LIST_DIR}/../.. ABSOLUTE)
-endif()
-
-# Set location of the ESP32 port directory.
-if(NOT MICROPY_PORT_DIR)
-    get_filename_component(MICROPY_PORT_DIR ${MICROPY_DIR}/ports/esp32 ABSOLUTE)
-endif()
-
 # RISC-V specific inclusions
 if(CONFIG_IDF_TARGET_ARCH_RISCV)
     list(APPEND MICROPY_SOURCE_LIB
@@ -33,9 +23,6 @@ if(NOT MICROPY_ROM_TEXT_COMPRESSION)
     set(MICROPY_ROM_TEXT_COMPRESSION ON)
 endif()
 
-# Include core source components.
-include(${MICROPY_DIR}/py/py.cmake)
-
 # CMAKE_BUILD_EARLY_EXPANSION is set during the component-discovery phase of
 # `idf.py build`, so none of the extmod/usermod (and in reality, most of the
 # micropython) rules need to happen. Specifically, you cannot invoke add_library.
@@ -46,7 +33,6 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
         set(MICROPY_PY_BTREE ON)
     endif()
 
-    include(${MICROPY_DIR}/py/usermod.cmake)
     include(${MICROPY_DIR}/extmod/extmod.cmake)
 endif()
 
