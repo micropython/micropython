@@ -9,6 +9,7 @@ package(
         "funcs.py",
         "lock.py",
         "queue.py",
+        "taskgroup.py",
     ),
     base_path="$(MPY_DIR)/extmod",
     opt=3,
