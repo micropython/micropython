@@ -134,17 +134,21 @@ typedef struct {
 
     mp_obj_t desc_dev; // Device descriptor bytes
     mp_obj_t desc_cfg; // Configuration descriptor bytes
+    mp_obj_t desc_bos; // Optional binary object store descriptor bytes
+    mp_obj_t desc_bos_xfer; // BOS descriptor retained for a control transfer
     mp_obj_t desc_strs; // List/dict/similar to look up string descriptors by index
 
     // Runtime device driver callback functions
     mp_obj_t open_itf_cb;
     mp_obj_t reset_cb;
     mp_obj_t control_xfer_cb;
+    mp_obj_t vendor_control_xfer_cb; // Callback retained for an accepted vendor transfer
     mp_obj_t xfer_cb;
 
     mp_obj_t builtin_driver; // Points to one of mp_type_usb_device_builtin_nnn
 
     bool active; // Has the user set the USB device active?
+    bool vendor_control; // Forward vendor requests to control_xfer_cb?
     bool trigger; // Has the user requested the active state change (or re-activate)?
 
     // Temporary pointers for xfer data in progress on each endpoint
