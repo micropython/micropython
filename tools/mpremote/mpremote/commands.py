@@ -305,11 +305,10 @@ def do_filesystem_recursive_rm(state, path, args):
     if state.transport.fs_isdir(path):
         if state.transport.mounted:
             r_cwd = state.transport.eval("os.getcwd()")
-            abs_path = os.path.normpath(
-                os.path.join(r_cwd, path) if not os.path.isabs(path) else path
-            )
-            if isinstance(state.transport, SerialTransport) and abs_path.startswith(
-                f"{SerialTransport.fs_hook_mount}/"
+            abs_path = posixpath.normpath(posixpath.join(r_cwd, path))
+            mount = SerialTransport.fs_hook_mount
+            if isinstance(state.transport, SerialTransport) and (
+                abs_path == mount or abs_path.startswith(mount + "/")
             ):
                 raise CommandError(
                     f"rm -r not permitted on {SerialTransport.fs_hook_mount} directory"
