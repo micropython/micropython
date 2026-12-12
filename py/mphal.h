@@ -106,6 +106,12 @@ uint64_t mp_hal_time_ns(void);
 #define MICROPY_INTERNAL_WFE(TIMEOUT_MS) (void)0
 #endif
 
+#ifndef MICROPY_INTERNAL_SEV
+// Wake a CPU that may be suspended in MICROPY_INTERNAL_WFE while the caller
+// runs concurrently, eg on another core.
+#define MICROPY_INTERNAL_SEV() (void)0
+#endif
+
 #ifndef MICROPY_INTERNAL_EVENT_HOOK
 // Fallback definition for ports that don't need any port-specific
 // non-blocking event processing.
