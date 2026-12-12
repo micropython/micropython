@@ -77,7 +77,10 @@ static inline void mp_hal_pin_output(mp_hal_pin_obj_t pin) {
 }
 
 static inline void mp_hal_pin_open_drain(mp_hal_pin_obj_t pin) {
-    (void)gpio_pin_configure(pin->port, pin->pin, GPIO_OUTPUT | GPIO_INPUT | GPIO_OPEN_DRAIN);
+    if (gpio_pin_configure(pin->port, pin->pin, GPIO_OPEN_DRAIN | GPIO_OUTPUT | GPIO_INPUT) == -ENOTSUP) {
+        // If GPIO_OUTPUT|GPIO_INPUT is not supported (eg frdm_k64f) then try just GPIO_OUTPUT.
+        (void)gpio_pin_configure(pin->port, pin->pin, GPIO_OPEN_DRAIN | GPIO_OUTPUT);
+    }
 }
 
 static inline int mp_hal_pin_read(mp_hal_pin_obj_t pin) {

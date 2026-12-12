@@ -67,6 +67,7 @@ endif()
 
 set(MICROPY_SOURCE_PORT
     main.c
+    fatfs_port.c
     help.c
     machine_i2c.c
     machine_spi.c
@@ -179,6 +180,8 @@ zephyr_library_compile_definitions(
     MICROPY_VFS_FAT=$<BOOL:${CONFIG_MICROPY_VFS_FAT}>
     MICROPY_VFS_LFS1=$<BOOL:${CONFIG_MICROPY_VFS_LFS1}>
     MICROPY_VFS_LFS2=$<BOOL:${CONFIG_MICROPY_VFS_LFS2}>
+    LFS1_NO_MALLOC LFS1_NO_DEBUG LFS1_NO_WARN LFS1_NO_ERROR LFS1_NO_ASSERT
+    LFS2_NO_MALLOC LFS2_NO_DEBUG LFS2_NO_WARN LFS2_NO_ERROR LFS2_NO_ASSERT
 )
 
 zephyr_library_sources(${MICROPY_SOURCE_QSTR})
