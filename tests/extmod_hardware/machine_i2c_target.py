@@ -24,6 +24,12 @@ from target_wiring import (
 )
 
 
+def port_deinit():
+    if sys.implementation._build == "ZEPHYR_RPI_PICO":
+        # WORKAROUND: clear stale DW intr mask
+        __import__("machine").mem32[0x40048030] = 0
+
+
 def config_pull_up():
     Pin(i2c_loopback_controller_kwargs["scl"], Pin.OPEN_DRAIN, Pin.PULL_UP)
     Pin(i2c_loopback_controller_kwargs["sda"], Pin.OPEN_DRAIN, Pin.PULL_UP)
@@ -42,6 +48,7 @@ class TestMemory(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.i2c_target.deinit()
+        port_deinit()
 
     def test_scan(self):
         self.assertIn(ADDR, self.i2c.scan())
@@ -117,6 +124,7 @@ class TestMemoryIRQ(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.i2c_target.deinit()
+        port_deinit()
 
     @unittest.skipIf(sys.platform == "esp32", "scan doesn't trigger IRQ_END_WRITE")
     def test_scan(self):
@@ -164,6 +172,7 @@ class TestPolling(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.i2c_target.deinit()
+        port_deinit()
 
     def test_read(self):
         # Can't write data up front, must wait until IRQ_READ_REQ.
@@ -213,6 +222,7 @@ class TestIRQ(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.i2c_target.deinit()
+        port_deinit()
 
     def test_scan(self):
         TestIRQ.num_events = 0
