@@ -239,8 +239,11 @@ void mp_uart_tx_data(unsigned int uart_id, const uint8_t *src, size_t len) {
         mp_event_wait_indefinite();
     }
 
-    // Disable TX IRQ.
-    uart_disable_tx_irq(uart);
+    // Disable TX IRQ, unless it is still needed to signal TXIDLE when the FIFO drains.
+    if (!(state->status == UART_TRANSFER_STATUS_SEND_COMPLETE
+          && state->irq_callback != NULL && state->irq_trigger & MP_UART_IRQ_TXIDLE)) {
+        uart_disable_tx_irq(uart);
+    }
 }
 
 static void mp_uart_irq_handler(unsigned int uart_id) {
@@ -297,10 +300,17 @@ static void mp_uart_irq_handler(unsigned int uart_id) {
                 if (state->tx_src < state->tx_src_max) {
                     uart->UART_THR = *state->tx_src++;
                 } else {
-                    uart_disable_tx_irq(uart);
                     state->status = UART_TRANSFER_STATUS_SEND_COMPLETE;
                     if (state->irq_callback != NULL && state->irq_trigger & MP_UART_IRQ_TXIDLE) {
-                        state->irq_callback(uart_id, MP_UART_IRQ_TXIDLE);
+                        // Only signal TXIDLE once the TX FIFO has drained.  Until
+                        // then keep the TX IRQ enabled: it fires again when the
+                        // FIFO becomes empty.
+                        if (uart->UART_TFL == 0) {
+                            uart_disable_tx_irq(uart);
+                            state->irq_callback(uart_id, MP_UART_IRQ_TXIDLE);
+                        }
+                    } else {
+                        uart_disable_tx_irq(uart);
                     }
                     break;
                 }
