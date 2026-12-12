@@ -913,9 +913,14 @@ def run_tests(pyb, tests, args, result_dir, num_threads=1):
         else:
             # Prefer emitter-specific expected output.
             test_file_expected = test.path() + "." + args.emit + ".exp"
-            if not os.path.isfile(test_file_expected):
+            if not os.path.isfile(test_file_expected) and not (
+                args.generate_exp and args.emit != "bytecode"
+            ):
                 # Fall back to generic expected output.
                 test_file_expected = test.path() + ".exp"
+            if args.generate_exp:
+                with open(test_file_expected, "wb") as f:
+                    f.write(output_mupy)
             if os.path.isfile(test_file_expected):
                 # Expected output given by a file, so read that in.
                 with open(test_file_expected, "rb") as f:
@@ -959,7 +964,12 @@ def run_tests(pyb, tests, args, result_dir, num_threads=1):
         filename_mupy = os.path.join(result_dir, test.result_file_name() + ".out")
 
         # Print test summary, update counters, and save .exp/.out files if needed.
-        if test_passed:
+        if args.generate_exp:
+            print("gen ", test.name(), extra_info)
+            test_results.append((test.name(), "gen", test_file_expected))
+            rm_f(filename_expected)
+            rm_f(filename_mupy)
+        elif test_passed:
             print("pass ", test.name(), extra_info)
             test_results.append((test.name(), "pass", ""))
             rm_f(filename_expected)
@@ -1115,6 +1125,9 @@ the last matching regex is used:
         metavar="N",
         type=int,
         help="Number of tests to run simultaneously",
+    )
+    cmd_parser.add_argument(
+        "--generate-exp", action="store_true", help="create or update .exp files for each test run"
     )
     cmd_parser.add_argument("files", nargs="*", help="input test files")
     cmd_parser.add_argument(
