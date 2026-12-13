@@ -41,8 +41,11 @@ for bits_per_s in (2400, 9600, 115200):
     window_ms = (2 * char_margin) * bits_per_char * 1_000 // bits_per_s + 1
 
     print("write", bits_per_s)
+    t_start = time.ticks_us()
     uart.write(text)
-    time.sleep_us(start_time_us)
+    # uart.write() may block until most of the data is sent, so measure the
+    # window from the start of the write.
+    time.sleep_us(max(0, start_time_us - time.ticks_diff(time.ticks_us(), t_start)))
     print("ready")
     time.sleep_ms(window_ms)
     print("done")
