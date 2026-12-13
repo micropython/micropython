@@ -21,7 +21,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: jlumbroso/free-disk-space@main
+    - uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
       with:
         # Only free up a few things so this step runs quickly.
         # (android would save 9.6GiB, but takes about 13m)
@@ -33,7 +33,7 @@ jobs:
         docker-images: false
         preinstalled-runtimes: true
         swap-storage: false
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
     - id: versions
@@ -41,7 +41,7 @@ jobs:
       run: source tools/ci.sh && echo "ZEPHYR=$ZEPHYR_VERSION" | tee "$GITHUB_OUTPUT"
     - name: Cached Zephyr Workspace
       id: cache_workspace
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         # note that the Zephyr CI docker image is 15GB. At time of writing
         # GitHub caches are limited to 10GB total for a project. So we only
@@ -49,7 +49,7 @@ jobs:
         path: ./zephyrproject
         key: zephyr-workspace-${{ steps.versions.outputs.ZEPHYR }}
     - name: ccache
-      uses: hendrikmuhs/ccache-action@v1.2.28
+      uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
       with:
         key: zephyr
     - name: Install packages
