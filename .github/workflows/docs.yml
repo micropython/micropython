@@ -18,6 +18,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install Python packages
       run: pip install -r docs/requirements.txt
     - name: Build unix port

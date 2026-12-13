@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_minimal_setup
     - name: Build
@@ -38,6 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Build with reproducible date
       run: tools/ci.sh unix_minimal_build
       env:
@@ -49,6 +53,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_standard_setup
     - name: Build
@@ -65,6 +71,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_standard_setup
     - name: Build
@@ -79,6 +87,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_standard_setup
     - name: Build
@@ -93,6 +103,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_standard_setup
     - name: Build
@@ -107,6 +119,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_coverage_setup
     - name: Build
@@ -143,6 +157,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_32bit_setup
     - name: Build
@@ -175,6 +191,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_32bit_setup
     - name: Build
@@ -189,6 +207,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_32bit_setup
     - name: Build
@@ -203,6 +223,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_float_setup
     - name: Build
@@ -217,6 +239,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_standard_setup
     - name: Build
@@ -231,6 +255,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_clang_setup
     - name: Build
@@ -245,6 +271,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_clang_setup
     - name: Build
@@ -263,6 +291,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_standard_setup
     - name: Build
@@ -277,6 +307,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_32bit_setup
     - name: Build
@@ -291,6 +323,8 @@ jobs:
     runs-on: macos-26
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - uses: actions/setup-python@v7
       with:
         # This is the only place where a similar version to the minimum noted in tests/README.md is currently
@@ -308,6 +342,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Cached MIPS toolchain
       id: mips_toolchain
       uses: actions/cache@v6
@@ -329,6 +365,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_qemu_arm_setup
     - name: Build
@@ -343,6 +381,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_qemu_riscv64_setup
     - name: Build
@@ -357,6 +397,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_qemu_loong64_setup
     - name: Build
@@ -371,6 +413,8 @@ jobs:
     runs-on: ubuntu-26.04-arm
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_qemu_x64_setup
     - name: Build
@@ -385,6 +429,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_coverage_setup
     - name: Build
@@ -405,6 +451,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - name: Install packages
       run: tools/ci.sh unix_coverage_setup
     - name: Build
