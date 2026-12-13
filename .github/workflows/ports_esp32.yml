@@ -58,7 +58,7 @@ jobs:
       run: echo "MICROPY_MAINTAINER_BUILD=0" >> ${GITHUB_ENV}
 
     - name: Setup ESP-IDF
-      uses: ./.github/actions/setup_esp32
+      uses: $/.github/actions/setup_esp32
       with:
         idf_ver: ${{ matrix.idf_ver }}
         ccache_key: ${{ matrix.ci_func }}
