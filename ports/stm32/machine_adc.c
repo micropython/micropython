@@ -509,7 +509,7 @@ static bool adc_config_channel(ADC_TypeDef *adc, uint32_t channel, uint32_t samp
     adc->DIFSEL &= ~(1 << channel); // Set channel to Single-ended.
     #endif
 
-    #if defined(STM32H7) || defined(STM32N6)
+    #if defined(STM32H7) || defined(STM32N6) || defined(STM32U5)
     #if defined(ADC_VER_V5_V90)
     if (adc != ADC3) {
         adc->PCSEL_RES0 |= 1 << channel;
