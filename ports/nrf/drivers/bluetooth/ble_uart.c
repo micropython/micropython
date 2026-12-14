@@ -89,7 +89,8 @@ ringBuffer_typedef(uint8_t, ringbuffer_t);
 
 static ringbuffer_t   m_rx_ring_buffer;
 static ringbuffer_t * mp_rx_ring_buffer = &m_rx_ring_buffer;
-static uint8_t        m_rx_ring_buffer_data[128];
+// One slot more than it holds: ringbuffer.h keeps one free.
+static uint8_t        m_rx_ring_buffer_data[MICROPY_HW_NUS_RX_BUFFER_SIZE + 1];
 
 static ubluepy_advertise_data_t m_adv_data_uart_service;
 
@@ -264,7 +265,7 @@ void ble_uart_init0(void) {
     m_cccd_enabled = false;
 
     // initialize ring buffer
-    m_rx_ring_buffer.size = sizeof(m_rx_ring_buffer_data) + 1;
+    m_rx_ring_buffer.size = sizeof(m_rx_ring_buffer_data);
     m_rx_ring_buffer.start = 0;
     m_rx_ring_buffer.end = 0;
     m_rx_ring_buffer.elems = m_rx_ring_buffer_data;
