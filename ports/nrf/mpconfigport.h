@@ -319,6 +319,11 @@
 #define MICROPY_PY_BLE_NUS                       (0)
 #endif
 
+// The size of the NUS console's receive buffer.
+#ifndef MICROPY_HW_NUS_RX_BUFFER_SIZE
+#define MICROPY_HW_NUS_RX_BUFFER_SIZE            (128)
+#endif
+
 // Whether to enable the REPL on a UART.
 #ifndef MICROPY_HW_ENABLE_UART_REPL
 // note: if both uart repl and cdc are enabled, uart hwfc can cause the cdc to lock up.
