@@ -133,7 +133,8 @@ def main():
     except Exception as er:
         e = er
     while lst:
-        lst[0], lst[1], lst = None, None, lst[0]  # unlink lists to free up heap
+        lst[1] = None  # forget the bytearray
+        lst[0], lst = None, lst[0]  # unlink lists to free up heap
     print(repr(e)[:10])
 
     # raise a deep exception with the heap locked
