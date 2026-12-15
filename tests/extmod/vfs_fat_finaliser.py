@@ -65,7 +65,7 @@ import gc
 # in turn allocate new qstrs and/or a new qstr pool).
 f = None
 n = None
-names = ["x%d" % i for i in range(5)]
+names = ["x%d" % i for i in range(6)]
 
 # Do a large number of single-block allocations to move the GC head forwards,
 # ensuring that the files are allocated from never-before-used blocks and
@@ -75,13 +75,14 @@ for i in range(1024):
     []
 
 # Run the test: create files without closing them, run GC, then read back files.
-# Only read back N-1 files because the last one may not be finalised due to
-# references to it being left on the C stack.
+# Don't read back the first or last file because they may not be finalised due to
+# their references being left on the C stack (the first file is right after the
+# empty lists allocated above, and the last can still have dangling pointers).
 for n in names:
     f = fs.open(n, "w")
     f.write(n)
     f = None  # release f without closing
-gc.collect()  # should finalise at least the first N-1 files by closing them
-for n in names[:-1]:
+gc.collect()  # should finalise at least files 1 to N-2 by closing them
+for n in names[1:-1]:
     with fs.open(n, "r") as f:
         print(f.read())
