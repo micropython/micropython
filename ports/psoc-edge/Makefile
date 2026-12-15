@@ -317,6 +317,7 @@ SRC_C += \
 	scb.c \
 	systick.c \
 	sys_int.c \
+	tcpwm.c \
 
 # List of sources for qstr extraction
 SRC_QSTR += $(SRC_C) $(SHARED_SRC_C) $(MOD_SRC_C) $(GEN_PINS_SRC)
