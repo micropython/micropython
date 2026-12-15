@@ -1,10 +1,6 @@
-# Test machine.Pin.
+# Test machine.Pin configured in Pin.IN and Pin.OUT mode.
 #
 # IMPORTANT: This test requires hardware connections.
-#
-# might need to separate out open-drain tests to a separate test?
-# test_open_drain_in fails on zephyr
-# get working on ARDUINO_NANO_33_BLE_SENSE
 #
 # requires: target-wiring
 
@@ -14,8 +10,13 @@ except ImportError:
     print("SKIP")
     raise SystemExit
 
+import sys
 import unittest
-from target_wiring import pin_loopback_pins
+
+try:
+    from target_wiring import pin_loopback_pins
+except:
+    from target_wiring import pwm_loopback_pins as pin_loopback_pins
 
 
 class TestBase:
@@ -87,51 +88,11 @@ class TestBase:
         self._test_pull(Pin.PULL_UP, 1)
 
     @unittest.skipIf(not hasattr(Pin, "PULL_DOWN"), "no PULL_DOWN")
+    # RP2350-E9: a pad with its input enabled leaks enough current to hold a
+    # line high against the internal pull-down, once it has been driven high.
+    @unittest.skipIf("RP2350" in sys.implementation._machine, "RP2350-E9")
     def test_pull_down(self):
         self._test_pull(Pin.PULL_DOWN, 0)
-
-    def test_open_drain_out(self):
-        self.p0.init(Pin.OPEN_DRAIN, Pin.PULL_UP)
-        self.p1.init(Pin.IN, Pin.PULL_UP)
-        for _ in range(4):
-            self.p0(1)
-            self.assertEqual(self.p0(), 1)
-            self.assertEqual(self.p1(), 1)
-            self.p0(0)
-            self.assertEqual(self.p0(), 0)
-            self.assertEqual(self.p1(), 0)
-
-    def test_open_drain_in(self):
-        self.p0.init(Pin.OUT, None)
-        self.p1.init(Pin.OPEN_DRAIN, Pin.PULL_UP)
-        for _ in range(4):
-            self.p0(1)
-            self.assertEqual(self.p0(), 1)
-            self.assertEqual(self.p1(), 1)
-            self.p0(0)
-            self.assertEqual(self.p0(), 0)
-            self.assertEqual(self.p1(), 0)
-
-    def test_open_drain_pair(self):
-        self.p0.init(Pin.OPEN_DRAIN, Pin.PULL_UP)
-        self.p1.init(Pin.OPEN_DRAIN, Pin.PULL_UP)
-        for _ in range(4):
-            self.p0(1)
-            self.p1(1)
-            self.assertEqual(self.p0(), 1)
-            self.assertEqual(self.p1(), 1)
-            self.p0(0)
-            self.p1(1)
-            self.assertEqual(self.p0(), 0)
-            self.assertEqual(self.p1(), 0)
-            self.p0(1)
-            self.p1(0)
-            self.assertEqual(self.p0(), 0)
-            self.assertEqual(self.p1(), 0)
-            self.p0(0)
-            self.p1(0)
-            self.assertEqual(self.p0(), 0)
-            self.assertEqual(self.p1(), 0)
 
 
 # Generate test classes, one for each set of pins to test.
