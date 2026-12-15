@@ -12,7 +12,7 @@ from machine import Pin
 from target_wiring import rmt_loopback_kwargs
 
 pin_send = Pin(rmt_loopback_kwargs["send"], Pin.OUT)
-pin_recv = Pin(rmt_loopback_kwargs["recv"])
+pin_recv = Pin(rmt_loopback_kwargs["recv"], Pin.IN)
 
 # Check the loopback channel is there
 
@@ -65,9 +65,13 @@ rmtrx = RMTRX(
 )
 rmtrx.active(1)
 
+# Wait until an absolute deadline for each edge, so that the overhead of this
+# loop doesn't add to the length of each pulse.
+t = time.ticks_us()
 for sample in sequence:
-    pin_send.value(sample > 0 and 1 or 0)
-    time.sleep_us(abs(sample))
+    pin_send.value(sample > 0)
+    t = time.ticks_add(t, abs(sample))
+    time.sleep_us(time.ticks_diff(t, time.ticks_us()))
 
 time.sleep_ms(100)
 data = rmtrx.get_data()
