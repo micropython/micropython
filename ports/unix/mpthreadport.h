@@ -27,7 +27,15 @@
 #include <pthread.h>
 #include <stdbool.h>
 
+#if defined(__QNX__)
+// QNX mutexes are owner-checked: relocking from the owning thread fails with
+// EDEADLK and unlocking from another thread fails with EPERM.  Python locks
+// have no owner, so use a semaphore for them instead.
+#include <semaphore.h>
+typedef sem_t mp_thread_mutex_t;
+#else
 typedef pthread_mutex_t mp_thread_mutex_t;
+#endif
 typedef pthread_mutex_t mp_thread_recursive_mutex_t;
 
 void mp_thread_init(void);
