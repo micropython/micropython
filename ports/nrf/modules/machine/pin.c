@@ -65,6 +65,11 @@ static uint8_t pin_gpiote_ch[NUM_OF_PINS];
 
 #define PIN_GPIOTE_CH_NONE UINT8_MAX
 
+// Values for the mode argument of Pin.init(); IN and OUT match nrf_gpio_pin_dir_t.
+#define PIN_MODE_IN (NRF_GPIO_PIN_DIR_INPUT)
+#define PIN_MODE_OUT (NRF_GPIO_PIN_DIR_OUTPUT)
+#define PIN_MODE_OPEN_DRAIN (2)
+
 static void pin_gpiote_release(nrfx_gpiote_pin_t pin) {
     nrfx_gpiote_pin_uninit(&gpiote_inst, pin);
     if (pin_gpiote_ch[pin] != PIN_GPIOTE_CH_NONE) {
@@ -322,10 +327,12 @@ static void pin_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t
             break;
     }
 
-    mp_printf(print, "Pin(%d, mode=%s, pull=%s)",
-        self->pin,
-        (nrf_gpio_pin_dir_get(self->pin) == NRF_GPIO_PIN_DIR_OUTPUT) ? "OUT" : "IN",
-        pull);
+    const char *mode = "IN";
+    if (nrf_gpio_pin_dir_get(self->pin) == NRF_GPIO_PIN_DIR_OUTPUT) {
+        mode = nrf_gpio_pin_drive_get(self->pin) == NRF_GPIO_PIN_S0D1 ? "OPEN_DRAIN" : "OUT";
+    }
+
+    mp_printf(print, "Pin(%d, mode=%s, pull=%s)", self->pin, mode, pull);
 }
 
 static mp_obj_t pin_obj_init_helper(const pin_obj_t *pin, mp_uint_t n_args, const mp_obj_t *args, mp_map_t *kw_args);
@@ -456,18 +463,16 @@ static mp_obj_t pin_obj_init_helper(const pin_obj_t *self, mp_uint_t n_args, con
 
 
     // get io mode
-    nrf_gpio_pin_dir_t mode = (nrf_gpio_pin_dir_t)args[0].u_int;
+    mp_int_t mode = args[0].u_int;
 
-    // Connect input or not
-    nrf_gpio_pin_input_t input = (mode == NRF_GPIO_PIN_DIR_INPUT) ? NRF_GPIO_PIN_INPUT_CONNECT
-                                                                  : NRF_GPIO_PIN_INPUT_DISCONNECT;
-
-    if (mode == NRF_GPIO_PIN_DIR_OUTPUT || mode == NRF_GPIO_PIN_DIR_INPUT) {
+    if (mode == PIN_MODE_IN || mode == PIN_MODE_OUT || mode == PIN_MODE_OPEN_DRAIN) {
+        // An open-drain pin is an output that only drives low, with its input
+        // connected so the actual level of the pin can be read back.
         nrf_gpio_cfg(self->pin,
-            mode,
-            input,
+            mode == PIN_MODE_IN ? NRF_GPIO_PIN_DIR_INPUT : NRF_GPIO_PIN_DIR_OUTPUT,
+            mode == PIN_MODE_OUT ? NRF_GPIO_PIN_INPUT_DISCONNECT : NRF_GPIO_PIN_INPUT_CONNECT,
             pull,
-            NRF_GPIO_PIN_S0S1,
+            mode == PIN_MODE_OPEN_DRAIN ? NRF_GPIO_PIN_S0D1 : NRF_GPIO_PIN_S0S1,
             NRF_GPIO_PIN_NOSENSE);
     } else {
         mp_raise_msg_varg(&mp_type_ValueError, MP_ERROR_TEXT("invalid pin mode: %d"), mode);
@@ -726,10 +731,10 @@ static const mp_rom_map_elem_t pin_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_cpu),     MP_ROM_PTR(&pin_cpu_pins_obj_type) },
 
     // class constants
-    { MP_ROM_QSTR(MP_QSTR_IN),        MP_ROM_INT(NRF_GPIO_PIN_DIR_INPUT) },
-    { MP_ROM_QSTR(MP_QSTR_OUT),       MP_ROM_INT(NRF_GPIO_PIN_DIR_OUTPUT) },
+    { MP_ROM_QSTR(MP_QSTR_IN),        MP_ROM_INT(PIN_MODE_IN) },
+    { MP_ROM_QSTR(MP_QSTR_OUT),       MP_ROM_INT(PIN_MODE_OUT) },
+    { MP_ROM_QSTR(MP_QSTR_OPEN_DRAIN), MP_ROM_INT(PIN_MODE_OPEN_DRAIN) },
 /*
-    { MP_ROM_QSTR(MP_QSTR_OPEN_DRAIN),     MP_ROM_INT(GPIO_MODE_OUTPUT_OD) },
     { MP_ROM_QSTR(MP_QSTR_ALT),            MP_ROM_INT(GPIO_MODE_AF_PP) },
     { MP_ROM_QSTR(MP_QSTR_ALT_OPEN_DRAIN), MP_ROM_INT(GPIO_MODE_AF_OD) },
     { MP_ROM_QSTR(MP_QSTR_ANALOG),         MP_ROM_INT(GPIO_MODE_ANALOG) },
