@@ -276,6 +276,10 @@ soft_reset:
     pwm_deinit_all();
     #endif
 
+    #if MICROPY_PY_MACHINE_UART
+    uart_deinit_all();
+    #endif
+
     mp_deinit();
 
     printf("MPY: soft reboot\n");

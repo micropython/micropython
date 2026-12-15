@@ -67,6 +67,7 @@ typedef struct _machine_uart_buf_t {
 #define nrfx_uart_tx(inst, buf, len) nrfx_uarte_tx(inst, buf, len, 0)
 #define nrfx_uart_tx_in_progress  nrfx_uarte_tx_in_progress
 #define nrfx_uart_init            nrfx_uarte_init
+#define nrfx_uart_init_check      nrfx_uarte_init_check
 #define nrfx_uart_uninit          nrfx_uarte_uninit
 #define nrfx_uart_event_t         nrfx_uarte_event_t
 #define NRFX_UART_INSTANCE        NRFX_UARTE_INSTANCE
@@ -123,9 +124,39 @@ static machine_uart_obj_t machine_uart_obj[] = {
     {{&machine_uart_type}, .p_uart = &instance0, .uart_id = 0}
 };
 
+#if NRFX_UARTE_ENABLED
+// A bootloader may leave the UARTE enabled, owning its pins and possibly with a
+// reception in progress (eg the Arduino Nano 33 BLE bootloader leaves UARTE0
+// receiving at 9600 baud).  Release it so the pins can be used as GPIO, and so
+// that nrfx_uarte_init() works: that function does try to stop a reception left
+// in progress, but only waits 1ms for it, while the UARTE can take several
+// character times to stop (about 6ms at 9600 baud, longer at lower baud rates).
+static void uart_release_from_bootloader(NRF_UARTE_Type *p_reg) {
+    if (nrf_uarte_event_check(p_reg, NRF_UARTE_EVENT_RXSTARTED)) {
+        nrf_uarte_enable(p_reg);
+        nrf_uarte_task_trigger(p_reg, NRF_UARTE_TASK_STOPRX);
+        bool stopped;
+        NRFX_WAIT_FOR(nrf_uarte_event_check(p_reg, NRF_UARTE_EVENT_RXTO)
+            || nrf_uarte_event_check(p_reg, NRF_UARTE_EVENT_ERROR), 100, 1000, stopped);
+        (void)stopped;
+        nrf_uarte_event_clear(p_reg, NRF_UARTE_EVENT_RXSTARTED);
+        nrf_uarte_event_clear(p_reg, NRF_UARTE_EVENT_ENDRX);
+        nrf_uarte_event_clear(p_reg, NRF_UARTE_EVENT_RXTO);
+        nrf_uarte_event_clear(p_reg, NRF_UARTE_EVENT_ERROR);
+    }
+    nrf_uarte_disable(p_reg);
+}
+#endif
+
 void uart_init0(void) {
     for (int i = 0; i < MP_ARRAY_SIZE(machine_uart_obj); i++) {
-        machine_uart_obj[i].attached_to_repl = false;
+        machine_uart_obj_t *self = &machine_uart_obj[i];
+        self->attached_to_repl = false;
+        #if NRFX_UARTE_ENABLED
+        if (!self->initialized) {
+            uart_release_from_bootloader(self->p_uart->p_reg);
+        }
+        #endif
     }
 }
 
@@ -339,8 +370,15 @@ static mp_obj_t mp_machine_uart_make_new(const mp_obj_type_t *type, size_t n_arg
     // Enable event callback and start asynchronous receive
     if (self->initialized) {
         nrfx_uart_uninit(self->p_uart);
+        self->initialized = false;
     }
-    nrfx_uart_init(self->p_uart, &config, uart_event_handler);
+    if (nrfx_uart_init(self->p_uart, &config, uart_event_handler) != NRFX_SUCCESS) {
+        // The driver may be left partially initialised, so clean it up.
+        if (nrfx_uart_init_check(self->p_uart)) {
+            nrfx_uart_uninit(self->p_uart);
+        }
+        mp_raise_OSError(MP_EIO);
+    }
     self->initialized = true;
     nrfx_uart_rx(self->p_uart, &self->buf.rx_buf[0], 1);
 
@@ -356,6 +394,21 @@ static void mp_machine_uart_deinit(machine_uart_obj_t *self) {
         nrfx_uart_uninit(self->p_uart);
     }
     self->initialized = false;
+}
+
+// Deinitialise all UARTs on soft reset, except one attached to the REPL.
+void uart_deinit_all(void) {
+    for (int i = 0; i < MP_ARRAY_SIZE(machine_uart_obj); i++) {
+        machine_uart_obj_t *self = &machine_uart_obj[i];
+        #if MICROPY_PY_MACHINE_UART_IRQ
+        // The IRQ object is on the heap, which is about to be reset.
+        self->mp_irq_trigger = 0;
+        self->mp_irq_obj = NULL;
+        #endif
+        if (!self->attached_to_repl) {
+            mp_machine_uart_deinit(self);
+        }
+    }
 }
 
 // Write a single character on the bus.  `data` is an integer to write.
