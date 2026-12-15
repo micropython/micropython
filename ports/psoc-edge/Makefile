@@ -300,6 +300,7 @@ MOD_SRC_C += \
 	machine_pin_irq.c \
 	machine_i2c.c\
 	machine_rtc.c \
+	machine_timer.c \
 	machine_bitstream.c \
 	modpsocedge.c \
 
