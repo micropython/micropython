@@ -232,6 +232,9 @@ static mp_obj_t str_subscr(mp_obj_t self_in, mp_obj_t index, mp_obj_t value) {
             for (char mask = 0x40; *s & mask; mask >>= 1) {
                 ++len;
             }
+            if ((size_t)len > (size_t)(self_data + self_len - s)) {
+                len = (int)(self_data + self_len - s);
+            }
         }
         return mp_obj_new_str_via_qstr((const char *)s, len); // This will create a one-character string
     } else {
