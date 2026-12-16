@@ -24,7 +24,8 @@ class BaseExceptionGroup(BaseException):
         return a, b
 
 
-class ExceptionGroup(Exception):  # TODO cannot also inherit from BaseExceptionGroup
+class ExceptionGroup(Exception):
+    # CPython difference: cannot also inherit from BaseExceptionGroup
     pass
 
 

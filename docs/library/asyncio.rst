@@ -160,7 +160,7 @@ implementation.
     It has been back-ported from
     `CPython 3.15 <https://docs.python.org/3/library/asyncio-task.html#asyncio.TaskGroup.cancel>`_.
 
-.. exception:: Cancelled
+.. exception:: CancelledError
 
     The operation has been cancelled.
 
@@ -496,7 +496,7 @@ Event Loop
 
     Create a task from the given *coro* and return the new `Task` object.
 
-    .. warning: Due to MicroPython internal limitations,
+    .. warning:: Due to MicroPython internal limitations,
        this function can't be used at the same time as TaskGroups.
 
 .. method:: Loop.run_forever()

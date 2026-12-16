@@ -39,7 +39,8 @@ class BaseExceptionGroup(BaseException):
         return self.args[1]
 
 
-class ExceptionGroup(Exception):  # TODO cannot also inherit from BaseExceptionGroup
+class ExceptionGroup(Exception):
+    # CPython difference: cannot also inherit from BaseExceptionGroup
     @property
     def exceptions(self):
         return self.args[1]
