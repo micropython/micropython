@@ -525,18 +525,24 @@ static mp_obj_t array_subscr(mp_obj_t self_in, mp_obj_t index_in, mp_obj_t value
                 }
                 #endif
                 if (len_adj > 0) {
+                    uint8_t *src_copy = NULL;
+                    uint8_t *src_ptr = src_items + src_offs;
+                    if (src_ptr >= dest_items && src_ptr < dest_items + (o->len + o->free) * item_sz) {
+                        src_copy = m_new(uint8_t, src_len * item_sz);
+                        memcpy(src_copy, src_ptr, src_len * item_sz);
+                        src_ptr = src_copy;
+                    }
                     if ((size_t)len_adj > o->free) {
                         // TODO: alloc policy; at the moment we go conservative
                         o->items = m_renew(byte, o->items, (o->len + o->free) * item_sz, (o->len + len_adj) * item_sz);
                         o->free = len_adj;
-                        // m_renew may have moved o->items
-                        if (src_items == dest_items) {
-                            src_items = o->items;
-                        }
                         dest_items = o->items;
                     }
                     mp_seq_replace_slice_grow_inplace(dest_items, o->len,
-                        slice.start, slice.stop, src_items + src_offs, src_len, len_adj, item_sz);
+                        slice.start, slice.stop, src_ptr, src_len, len_adj, item_sz);
+                    if (src_copy != NULL) {
+                        m_del(uint8_t, src_copy, src_len * item_sz);
+                    }
                 } else {
                     mp_seq_replace_slice_no_grow(dest_items, o->len,
                         slice.start, slice.stop, src_items + src_offs, src_len, item_sz);
