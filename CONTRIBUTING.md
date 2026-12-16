@@ -2,7 +2,7 @@
 
 ## Code of Conduct
 
-Please read the [MicroPython Code of Conduct](https://github.com/micropython/micropython/blob/master/CODEOFCONDUCT.md)
+Please read the [MicroPython Code of Conduct](CODEOFCONDUCT.md)
 before contributing to the MicroPython project.
 
 ## Getting started
@@ -139,7 +139,7 @@ repository](https://github.com/micropython/micropython-media) via a PR.
 
 ## Sending pull requests
 
-Before sending a PR, please ensure that your code and commits meet the [code conventions](https://github.com/micropython/micropython/blob/master/CODECONVENTIONS.md).
+Before sending a PR, please ensure that your code and commits meet the [code conventions](CODECONVENTIONS.md).
 We have automated tools to assist with finding and fixing code style issues, see the code
 conventions documentation for more information. In addition, ensure that your code matches
 the style of the surrounding code and the project in general. If you have questions about
@@ -159,7 +159,7 @@ template set up in GitHub to help you explain all of these important points.
 If you ignore the Pull Request template entirely then your PR may be closed.
 
 All code must be your own work or suitably licensed. Please see the information about signing off
-your commits in the [code conventions](https://github.com/micropython/micropython/blob/master/CODECONVENTIONS.md#git-commit-conventions).
+your commits in the [code conventions](CODECONVENTIONS.md#git-commit-conventions).
 
 ### Continuous Integration
 
@@ -169,7 +169,7 @@ Windows port, as well as emulated hardware. If you are unsure why a test is fail
 comment on the PR.
 
 The GitHub Actions checks include code conventions and commit message format. These are important to
-get right first, the [code conventions](https://github.com/micropython/micropython/blob/master/CODECONVENTIONS.md#git-commit-conventions)
+get right first, the [code conventions](CODECONVENTIONS.md#git-commit-conventions)
 can help you.
 
 ### Review Process
