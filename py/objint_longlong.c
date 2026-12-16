@@ -282,9 +282,11 @@ mp_obj_t mp_obj_new_int_from_ull(unsigned long long val) {
 mp_int_t mp_obj_int_get_truncated(mp_const_obj_t self_in) {
     if (mp_obj_is_small_int(self_in)) {
         return MP_OBJ_SMALL_INT_VALUE(self_in);
-    } else {
+    } else if (mp_obj_is_int(self_in)) {
         const mp_obj_int_t *self = self_in;
         return self->val;
+    } else {
+        mp_raise_TypeError_int_conversion(self_in);
     }
 }
 
