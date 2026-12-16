@@ -1093,7 +1093,11 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(str_rstrip_obj, 1, 2, str_rstrip);
 #if MICROPY_PY_BUILTINS_STR_CENTER
 static mp_obj_t str_center(mp_obj_t str_in, mp_obj_t width_in) {
     GET_STR_DATA_LEN(str_in, str, str_len);
-    mp_uint_t width = mp_obj_get_int(width_in);
+    mp_int_t width_signed = mp_obj_get_int(width_in);
+    if (width_signed <= 0) {
+        return str_in;
+    }
+    mp_uint_t width = (mp_uint_t)width_signed;
 
     #if MICROPY_PY_BUILTINS_STR_UNICODE
     // Get character count (not byte count) for proper Unicode handling
