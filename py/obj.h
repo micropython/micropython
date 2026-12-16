@@ -835,6 +835,7 @@ typedef struct _mp_obj_full_type_t {
 
 // Constant types, globally accessible
 extern const mp_obj_type_t mp_type_type;
+extern const mp_obj_type_t mp_type_cell;
 extern const mp_obj_type_t mp_type_object;
 extern const mp_obj_type_t mp_type_NoneType;
 extern const mp_obj_type_t mp_type_bool;
