@@ -1,4 +1,4 @@
-# Test TaskGroup class
+# Test TaskGroups
 # requires: async float
 
 import sys

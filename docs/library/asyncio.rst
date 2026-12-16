@@ -115,19 +115,24 @@ class Task
 class TaskGroup
 ---------------
 
-See Nathaniel J. Smith's `essay on Structured Concurrency
-<https://vorpus.org/blog/notes-on-structured-concurrency-or-go-statement-considered-harmful/>`_
-for an introduction why you should use taskgroups instead of starting
-"naked" tasks.
+A TaskGroup is an asynchronous context manager for managing groups of tasks.
+It has been ported to MicroPython from CPython 3.11's
+`asyncio.taskgroup <https://docs.python.org/3.11/library/asyncio-task.html#task-groups>`_
+implementation.
 
 .. note::
+    For more context, see Nathaniel J. Smith's `essay on Structured Concurrency
+    <https://vorpus.org/blog/notes-on-structured-concurrency-or-go-statement-considered-harmful/>`_
+    for an introduction why to use taskgroups instead of "naked" tasks.
+
     His "nursery" objects are called "taskgroup" in asyncio; the
     equivalent of a "go statement" is `Loop.create_task`.
 
 .. class:: TaskGroup()
 
-    This object is an async context managed holding a group of tasks.
-    Tasks can be added to the group using `TaskGroup.create_task`.
+    An asynchronous context manager holding a group of tasks. Tasks can be
+    added to the group using `TaskGroup.create_task`. All tasks are awaited when
+    the context manager exits.
 
     If a task belonging to the group fails, the remaining tasks in the
     group are cancelled with an :exc:`asyncio.CancelledError` exception.
@@ -151,17 +156,30 @@ for an introduction why you should use taskgroups instead of starting
     This method is equivalent to cancelling the task responsible for the
     body of the taskgroup, *if* that is what the task is currently doing.
 
+    This method has been back-ported from
+    `CPython 3.15 <https://docs.python.org/3/library/asyncio-task.html#asyncio.TaskGroup.cancel>`_.
+
 .. exception:: Cancelled
 
-    This exception is raised in a task whose taskgroup is being cancelled.
+    The operation has been cancelled.
 
-    This is a subclass of ``BaseException``; it should never be caught.
+    This exception can be caught to perform custom operations when asyncio
+    Tasks are cancelled. In almost all situations the exception must be
+    re-raised.
+
+    This is a subclass of ``BaseException``.
 
 .. exception:: ExceptionGroup
 
     If multiple subtasks raise exceptions in parallel, it's unclear which
     of them should be propagated. Thus an `ExceptionGroup` exception
     collects them and is raised instead.
+
+    .. note:: In CPython ExceptionGroup is a built-in exception, but in
+       MicroPython it is part of the asyncio module.
+        
+       MicroPython does not support CPython 3.11's ``except*`` syntax for
+       handling exception groups automatically.
 
 .. method:: ExceptionGroup.split(typ)
 
@@ -172,9 +190,6 @@ for an introduction why you should use taskgroups instead of starting
     *typ* can be an exception class, a list of exception classes, or a
     callable that returns ``True`` if the exception passed to it should be
     returned in the first list.
-
-    MicroPython does not support CPython 3.11's syntax for filtering handling
-    exception groups.
 
 .. exception:: BaseExceptionGroup
 
@@ -358,7 +373,7 @@ TCP stream connections
     2 arguments: reader and writer streams for the connection.
 
     This function does **not** co-operate well with taskgroups.
-    If you use them, you should use a function like `run_server`
+    If you use them, you should use a function like ``run_server``
     (supplied in ``examples/run_server.py``) instead.
 
     If *ssl* is a `ssl.SSLContext` object, this context is used to create the transport.
@@ -366,18 +381,6 @@ TCP stream connections
     Returns a `Server` object.
 
     This is a coroutine.
-
-.. function:: run_server(callback, host, port, backlog=5, taskgroup=None)
-
-    Start a TCP server on the given *host* and *port*.  For each incoming,
-    accepted connection, *callback* will be called in a new task with
-    2 arguments: reader and writer streams for the connection.
-
-    The new task is started in *taskgroup*. An internal taskgroup will be
-    used if none is passed in.
-
-    This is a coroutine. It does not return unless cancelled.
-
 
 .. class:: Stream()
 
@@ -489,7 +492,8 @@ Event Loop
 
     Create a task from the given *coro* and return the new `Task` object.
 
-    You should not call this function when you're using taskgroups.
+    .. warning: Due to MicroPython internal limitations,
+       this function can't be used at the same time as TaskGroups.
 
 .. method:: Loop.run_forever()
 

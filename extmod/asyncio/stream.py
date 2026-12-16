@@ -18,7 +18,6 @@ class Stream:
 
     async def __aexit__(self, exc_type, exc, tb, /):
         self.s.close()
-        pass
 
     def close(self, /):
         pass

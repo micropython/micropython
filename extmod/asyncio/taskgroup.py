@@ -1,4 +1,5 @@
 # Adapted with permission from the EdgeDB project.
+# Copyright 2016-present MagicStack Inc. and the EdgeDB authors.
 # MIT license; Adaption for MicroPython (c) 2023 Matthias Urlichs
 
 from micropython import const
@@ -131,9 +132,8 @@ class TaskGroup:
             self._errors.append(exc)
 
         if self._errors:
-            # Exceptions are heavy objects that can have object
-            # cycles (bad for GC); let's not keep a reference to
-            # a bunch of them.
+            # Exceptions are heavy objects, so don't reference them
+            # beyond this method.
             errors = self._errors
             self._errors = None
 
