@@ -29,7 +29,8 @@
 
 #include "py/obj.h"
 
-// Used only for memoryview types, set in "typecode" to indicate a writable memoryview
+// Set in "typecode" of a memoryview to indicate a writable memoryview, and in
+// "typecode" of a bytearray/array to indicate that a memoryview may reference its items
 #define MP_OBJ_ARRAY_TYPECODE_FLAG_RW (0x80)
 
 // Bit size used for mp_obj_array_t.free member.
