@@ -64,6 +64,10 @@ And for both formats::
     switch = Pin(("gpioc", 6), Pin.IN)         # create input pin for a switch
     switch.irq(lambda t: print("SW2 changed")) # enable an interrupt when switch state is changed
 
+Note that `Pin.OUT` configures a pin in output mode with input buffers enabled, so the pin
+value can be read back.  Some boards may benefit from using output-only mode which can be
+achieved by using ``Pin.OUT & ~Pin.IN`` for the mode.
+
 PinCtrl
 -------
 
