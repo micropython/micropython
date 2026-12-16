@@ -33,3 +33,11 @@ print(l)
 l = list(range(10))
 l[4:] = l
 print(l)
+
+# growing assignment where the source is the list itself
+l = [1, 2, 3, 4]
+l[0:1] = l
+print(l)
+l = [1, 2, 3, 4]
+l[1:2] = l
+print(l)
