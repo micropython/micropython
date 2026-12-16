@@ -154,9 +154,10 @@ implementation.
     Stop the taskgroup, i.e. cancel all its tasks.
 
     This method is equivalent to cancelling the task responsible for the
-    body of the taskgroup, *if* that is what the task is currently doing.
+    taskgroup's ``async with ...`` body, *if* execution didn't already
+    progress past it.
 
-    This method has been back-ported from
+    It has been back-ported from
     `CPython 3.15 <https://docs.python.org/3/library/asyncio-task.html#asyncio.TaskGroup.cancel>`_.
 
 .. exception:: Cancelled
