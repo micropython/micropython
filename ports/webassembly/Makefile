@@ -49,6 +49,8 @@ CFLAGS += -std=c99 -Wall -Werror -Wdouble-promotion -Wfloat-conversion
 CFLAGS += -Os -DNDEBUG
 CFLAGS += $(INC)
 CFLAGS += $(CFLAGS_EXTRA)
+
+LDFLAGS += -Os
 LDFLAGS += $(LDFLAGS_EXTRA)
 
 EXPORTED_FUNCTIONS_EXTRA += ,\
