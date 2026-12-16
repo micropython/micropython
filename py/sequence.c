@@ -72,11 +72,17 @@ mp_obj_t mp_seq_extract_slice(const mp_obj_t *seq, mp_bound_slice_t *indexes) {
     if (step < 0) {
         while (start >= stop) {
             mp_obj_list_append(res, seq[start]);
+            if (step < stop - start) {
+                break;
+            }
             start += step;
         }
     } else {
         while (start < stop) {
             mp_obj_list_append(res, seq[start]);
+            if (step >= stop - start) {
+                break;
+            }
             start += step;
         }
     }
