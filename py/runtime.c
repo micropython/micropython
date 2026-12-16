@@ -767,9 +767,11 @@ void mp_call_prepare_args_n_kw_var(bool have_self, size_t n_args_n_kw, const mp_
         for (size_t i = 0; i < n_args; i++) {
             if ((star_args >> i) & 1) {
                 mp_obj_t len = mp_obj_len_maybe(args[i]);
-                if (len != MP_OBJ_NULL) {
-                    // -1 accounts for 1 of n_args occupied by this arg
-                    list_len += mp_obj_get_int(len) - 1;
+                if (len != MP_OBJ_NULL && mp_obj_is_small_int(len)) {
+                    mp_int_t len_val = MP_OBJ_SMALL_INT_VALUE(len);
+                    if (len_val > 0 && len_val <= 1024) {
+                        list_len += len_val - 1;
+                    }
                 }
             }
         }
@@ -829,7 +831,11 @@ void mp_call_prepare_args_n_kw_var(bool have_self, size_t n_args_n_kw, const mp_
                     mp_obj_get_array(arg, &len, &items);
 
                     // copy the items
-                    assert(args2_len + len <= args2_alloc);
+                    if (args2_len + len + (n_args - i - 1) > args2_alloc) {
+                        size_t new_alloc = args2_len + len + (n_args - i - 1);
+                        args2 = mp_nonlocal_realloc(args2, args2_alloc * sizeof(mp_obj_t), new_alloc * sizeof(mp_obj_t));
+                        args2_alloc = new_alloc;
+                    }
                     mp_seq_copy(args2 + args2_len, items, len, mp_obj_t);
                     args2_len += len;
                 } else {
@@ -876,8 +882,11 @@ void mp_call_prepare_args_n_kw_var(bool have_self, size_t n_args_n_kw, const mp_
             if (mp_obj_is_type(kw_value, &mp_type_dict)) {
                 // dictionary
                 mp_map_t *map = mp_obj_dict_get_map(kw_value);
-                // should have enough, since kw_dict_len is in this case hinted correctly above
-                assert(args2_len + 2 * map->used <= args2_alloc);
+                if (args2_len + 2 * map->used > args2_alloc) {
+                    size_t new_alloc = args2_len + 2 * map->used + 2 * (n_kw - i - 1);
+                    args2 = mp_nonlocal_realloc(args2, args2_alloc * sizeof(mp_obj_t), new_alloc * sizeof(mp_obj_t));
+                    args2_alloc = new_alloc;
+                }
                 for (size_t j = 0; j < map->alloc; j++) {
                     if (mp_map_slot_is_filled(map, j)) {
                         // the key must be a qstr, so intern it if it's a string
@@ -925,7 +934,11 @@ void mp_call_prepare_args_n_kw_var(bool have_self, size_t n_args_n_kw, const mp_
             }
         } else {
             // normal kwarg
-            assert(args2_len + 2 <= args2_alloc);
+            if (args2_len + 2 > args2_alloc) {
+                size_t new_alloc = args2_len + 2 * (n_kw - i);
+                args2 = mp_nonlocal_realloc(args2, args2_alloc * sizeof(mp_obj_t), new_alloc * sizeof(mp_obj_t));
+                args2_alloc = new_alloc;
+            }
             args2[args2_len++] = kw_key;
             args2[args2_len++] = kw_value;
         }
