@@ -251,9 +251,6 @@ async def test_taskgroup_07():
 
 
 async def test_taskgroup_08():
-    if sys.implementation.name != "micropython":
-        print("Not handled: ZeroDivisionError")
-
     async def foo():
         await asyncio.sleep(0.1)
         1 / 0
@@ -358,9 +355,6 @@ async def test_taskgroup_10():
 
 
 async def test_taskgroup_11():
-    if sys.implementation.name != "micropython":
-        print("Not handled: ZeroDivisionError")
-
     async def foo():
         await asyncio.sleep(0.1)
         1 / 0
@@ -396,9 +390,6 @@ async def test_taskgroup_11():
 
 
 async def test_taskgroup_12():
-    if sys.implementation.name != "micropython":
-        print("Not handled: ZeroDivisionError")
-
     async def foo():
         await asyncio.sleep(0.1)
         1 / 0
@@ -752,7 +743,9 @@ async def test_taskgroup_24():
     try:
         async with asyncio.TaskGroup() as g:
             g.create_task(die())
-    except ValueError:
+    except (ExceptionGroup, ValueError):
+        # CPython always packages exceptions in an ExceptionGroup.
+        # MicroPython does not, because we don't have `except*` syntax.
         print("VAL")
     else:
         print("NO")
@@ -763,7 +756,8 @@ async def test_taskgroup_24():
             await asyncio.sleep(0.2)
     except asyncio.CancelledError:
         print("CANC")
-    except ValueError:
+    except (ExceptionGroup, ValueError):
+        # ditto `except*`
         print("VAL")
     else:
         print("NO")
@@ -775,7 +769,8 @@ async def test_taskgroup_24():
             await asyncio.sleep(0.2)
     except asyncio.CancelledError:
         print("CANC")
-    except ValueError:
+    except (ExceptionGroup, ValueError):
+        # ditto `except*`
         print("VAL")
     else:
         print("NO")

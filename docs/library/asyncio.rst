@@ -181,6 +181,9 @@ implementation.
        MicroPython does not support CPython 3.11's ``except*`` syntax for
        handling exception groups automatically.
 
+       For this reason, MicroPython does not wraps singular exceptions in
+       ``ExceptionGroup`` instances (CPython does).
+
 .. method:: ExceptionGroup.split(typ)
 
     This method can be used to filter the exceptions within an exception group.
