@@ -47,8 +47,9 @@
 //  - free is the offset in elements to the first item in the memoryview
 //  - len is the length in elements
 //  - items points to the start of the original buffer
-// Note that we don't handle the case where the original buffer might change
-// size due to a resize of the original parent object.
+// If the original parent object is a bytearray/array and it is resized such that
+// its items must move, then the old buffer is not freed and the memoryview keeps
+// referencing it (see array_realloc_items).
 
 #if MICROPY_PY_BUILTINS_MEMORYVIEW
 #define TYPECODE_MASK (0x7f)
@@ -73,18 +74,18 @@ static mp_int_t array_get_buffer(mp_obj_t o_in, mp_buffer_info_t *bufinfo, mp_ui
 static void array_print(const mp_print_t *print, mp_obj_t o_in, mp_print_kind_t kind) {
     (void)kind;
     mp_obj_array_t *o = MP_OBJ_TO_PTR(o_in);
-    if (o->typecode == BYTEARRAY_TYPECODE) {
+    if ((o->typecode & TYPECODE_MASK) == BYTEARRAY_TYPECODE) {
         mp_print_str(print, "bytearray(b");
         mp_str_print_quoted(print, o->items, o->len, true);
     } else {
-        mp_printf(print, "array('%c'", o->typecode);
+        mp_printf(print, "array('%c'", (int)(o->typecode & TYPECODE_MASK));
         if (o->len > 0) {
             mp_print_str(print, ", [");
             for (size_t i = 0; i < o->len; i++) {
                 if (i > 0) {
                     mp_print_str(print, ", ");
                 }
-                mp_obj_print_helper(print, mp_binary_get_val_array(o->typecode, o->items, i), PRINT_REPR);
+                mp_obj_print_helper(print, mp_binary_get_val_array(o->typecode & TYPECODE_MASK, o->items, i), PRINT_REPR);
             }
             mp_print_str(print, "]");
         }
@@ -94,6 +95,33 @@ static void array_print(const mp_print_t *print, mp_obj_t o_in, mp_print_kind_t 
 #endif
 
 #if MICROPY_PY_BUILTINS_BYTEARRAY || MICROPY_PY_ARRAY
+static void *array_alloc_items(char typecode, size_t num_bytes) {
+    #if MICROPY_PY_STRUCT_UNSAFE_TYPECODES
+    if (typecode == 'O' || typecode == 'P' || typecode == 'S') {
+        return m_new(byte, num_bytes);
+    }
+    #else
+    (void)typecode;
+    #endif
+    return m_new_with_no_gc_pointers(byte, num_bytes);
+}
+
+// Resize the items of a bytearray/array.  If a memoryview may reference the
+// existing items (indicated by MP_OBJ_ARRAY_TYPECODE_FLAG_RW on a bytearray/array)
+// then they are copied to a new buffer and the old one is left for the GC to
+// free once no memoryview references it.
+static void *array_realloc_items(mp_obj_array_t *o, size_t item_sz, size_t old_alloc, size_t new_alloc) {
+    #if MICROPY_PY_BUILTINS_MEMORYVIEW
+    if (o->typecode & MP_OBJ_ARRAY_TYPECODE_FLAG_RW) {
+        void *new_items = array_alloc_items(o->typecode & TYPECODE_MASK, item_sz * new_alloc);
+        memcpy(new_items, o->items, item_sz * o->len);
+        o->typecode &= TYPECODE_MASK;
+        return new_items;
+    }
+    #endif
+    return m_renew(byte, o->items, item_sz * old_alloc, item_sz * new_alloc);
+}
+
 static mp_obj_array_t *array_new(char typecode, size_t n) {
     int typecode_size = mp_binary_get_size('@', typecode, NULL);
     #if MICROPY_PY_BUILTINS_BYTEARRAY && MICROPY_PY_ARRAY
@@ -107,13 +135,7 @@ static mp_obj_array_t *array_new(char typecode, size_t n) {
     o->typecode = typecode;
     o->free = 0;
     o->len = n;
-    #if MICROPY_PY_STRUCT_UNSAFE_TYPECODES
-    if (typecode == 'O' || typecode == 'P' || typecode == 'S') {
-        o->items = m_new(byte, typecode_size * o->len);
-        return o;
-    }
-    #endif
-    o->items = m_new_with_no_gc_pointers(byte, typecode_size * o->len);
+    o->items = array_alloc_items(typecode, typecode_size * o->len);
     return o;
 }
 #endif
@@ -249,6 +271,21 @@ static mp_obj_t memoryview_make_new(const mp_obj_type_t *type_in, size_t n_args,
         self->memview_offset = other->memview_offset;
         self->items = other->items;
     }
+
+    // If the input object is a bytearray/array then mark it, so that resizing it
+    // does not free the buffer referenced by this memoryview.
+    #if MICROPY_PY_BUILTINS_BYTEARRAY
+    mp_obj_t target = mp_obj_cast_to_native_base(args[0], MP_OBJ_FROM_PTR(&mp_type_bytearray));
+    if (target != MP_OBJ_NULL && mp_obj_is_type(target, &mp_type_bytearray)) {
+        ((mp_obj_array_t *)MP_OBJ_TO_PTR(target))->typecode |= MP_OBJ_ARRAY_TYPECODE_FLAG_RW;
+    }
+    #endif
+    #if MICROPY_PY_ARRAY
+    mp_obj_t target_array = mp_obj_cast_to_native_base(args[0], MP_OBJ_FROM_PTR(&mp_type_array));
+    if (target_array != MP_OBJ_NULL && mp_obj_is_type(target_array, &mp_type_array)) {
+        ((mp_obj_array_t *)MP_OBJ_TO_PTR(target_array))->typecode |= MP_OBJ_ARRAY_TYPECODE_FLAG_RW;
+    }
+    #endif
 
     // test if the object can be written to
     if (mp_get_buffer(args[0], &bufinfo, MP_BUFFER_RW)) {
@@ -397,20 +434,20 @@ static mp_obj_t array_binary_op(mp_binary_op_t op, mp_obj_t lhs_in, mp_obj_t rhs
 
 #if MICROPY_PY_BUILTINS_BYTEARRAY || MICROPY_PY_ARRAY
 static mp_obj_t array_append(mp_obj_t self_in, mp_obj_t arg) {
-    // self is not a memoryview, so we don't need to use (& TYPECODE_MASK)
+    // self is not a memoryview, but its typecode has the RW flag set if it was exported
     assert((MICROPY_PY_BUILTINS_BYTEARRAY && mp_obj_is_type(self_in, &mp_type_bytearray))
         || (MICROPY_PY_ARRAY && mp_obj_is_type(self_in, &mp_type_array)));
     mp_obj_array_t *self = MP_OBJ_TO_PTR(self_in);
 
     if (self->free == 0) {
-        size_t item_sz = mp_binary_get_size('@', self->typecode, NULL);
+        size_t item_sz = mp_binary_get_size('@', self->typecode & TYPECODE_MASK, NULL);
         // TODO: alloc policy
         size_t add_cnt = 8;
-        self->items = m_renew(byte, self->items, item_sz * self->len, item_sz * (self->len + add_cnt));
+        self->items = array_realloc_items(self, item_sz, self->len, self->len + add_cnt);
         self->free = add_cnt;
         mp_seq_clear(self->items, self->len + 1, self->len + self->free, item_sz);
     }
-    mp_binary_set_val_array(self->typecode, self->items, self->len, arg);
+    mp_binary_set_val_array(self->typecode & TYPECODE_MASK, self->items, self->len, arg);
     // only update length/free if set succeeded
     self->len++;
     self->free--;
@@ -419,7 +456,7 @@ static mp_obj_t array_append(mp_obj_t self_in, mp_obj_t arg) {
 MP_DEFINE_CONST_FUN_OBJ_2(mp_obj_array_append_obj, array_append);
 
 static mp_obj_t array_extend(mp_obj_t self_in, mp_obj_t arg_in) {
-    // self is not a memoryview, so we don't need to use (& TYPECODE_MASK)
+    // self is not a memoryview, but its typecode has the RW flag set if it was exported
     assert((MICROPY_PY_BUILTINS_BYTEARRAY && mp_obj_is_type(self_in, &mp_type_bytearray))
         || (MICROPY_PY_ARRAY && mp_obj_is_type(self_in, &mp_type_array)));
     mp_obj_array_t *self = MP_OBJ_TO_PTR(self_in);
@@ -431,7 +468,7 @@ static mp_obj_t array_extend(mp_obj_t self_in, mp_obj_t arg_in) {
         return mp_const_none;
     }
 
-    size_t sz = mp_binary_get_size('@', self->typecode, NULL);
+    size_t sz = mp_binary_get_size('@', self->typecode & TYPECODE_MASK, NULL);
 
     // convert byte count to element count
     size_t len = arg_bufinfo.len / sz;
@@ -439,13 +476,12 @@ static mp_obj_t array_extend(mp_obj_t self_in, mp_obj_t arg_in) {
     // make sure we have enough room to extend
     // TODO: alloc policy; at the moment we go conservative
     if (self->free < len) {
-        self->items = m_renew(byte, self->items, (self->len + self->free) * sz, (self->len + len) * sz);
+        self->items = array_realloc_items(self, sz, self->len + self->free, self->len + len);
         self->free = 0;
 
         if (self_in == arg_in) {
             // Get arg_bufinfo again in case self->items has moved
-            //
-            // (Note not possible to handle case that arg_in is a memoryview into self)
+            // (if arg_in is a memoryview into self then the old items remain valid)
             mp_get_buffer_raise(arg_in, &arg_bufinfo, MP_BUFFER_READ);
         }
     } else {
@@ -527,7 +563,7 @@ static mp_obj_t array_subscr(mp_obj_t self_in, mp_obj_t index_in, mp_obj_t value
                 if (len_adj > 0) {
                     if ((size_t)len_adj > o->free) {
                         // TODO: alloc policy; at the moment we go conservative
-                        o->items = m_renew(byte, o->items, (o->len + o->free) * item_sz, (o->len + len_adj) * item_sz);
+                        o->items = array_realloc_items(o, item_sz, o->len + o->free, o->len + len_adj);
                         o->free = len_adj;
                         // m_renew may have moved o->items
                         if (src_items == dest_items) {
@@ -570,7 +606,7 @@ static mp_obj_t array_subscr(mp_obj_t self_in, mp_obj_t index_in, mp_obj_t value
             } else
             #endif
             {
-                res = array_new(o->typecode, slice.stop - slice.start);
+                res = array_new(o->typecode & TYPECODE_MASK, slice.stop - slice.start);
                 memcpy(res->items, (uint8_t *)o->items + slice.start * sz, (slice.stop - slice.start) * sz);
             }
             return MP_OBJ_FROM_PTR(res);
