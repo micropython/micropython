@@ -255,6 +255,8 @@ int timeutils_calc_weekday(int y, int m, int d) {
     return ((d += m < 3 ? y-- : y - 2, 23 * m / 9 + d + 4 + y / 4
         #if MICROPY_TIME_SUPPORT_Y2100_AND_BEYOND || MICROPY_TIME_SUPPORT_Y1969_AND_BEFORE
         - y / 100 + y / 400
+        #else
+        - 1 // from 1970 to 2099, -y / 100 + y / 400 is always -15, or -1 modulo 7
         #endif
         ) + 6) % 7;
 }
