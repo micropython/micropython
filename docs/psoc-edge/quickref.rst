@@ -324,3 +324,75 @@ Methods
 .. method:: UART.init(baudrate=9600, bits=8, parity=None, stop=1, *, ...)
 
     The same parameters as the constructor are supported, with the same limitations.
+
+Timer
+-----
+
+Hardware timer using the TCPWM0 peripheral on the PSOC™ Edge. See :ref:`machine.Timer <machine.Timer>` for the standard MicroPython Timer API.
+
+.. note::
+
+    This port provides **32** independent hardware timer instances (IDs ``0`` to ``31``).
+
+    - **32-bit timers**: IDs ``0`` through ``7`` (TCPWM0 counters ``0`` through ``7``).
+    - **16-bit timers**: IDs ``8`` through ``31`` (TCPWM0 counters ``256`` through ``279``).
+
+.. note::
+
+    The timer clock is **1 MHz**. This means:
+
+    - The minimum resolvable period is **1 µs**.
+    - With ``period``, the minimum value is **1 ms**.
+    - For **32-bit timers** (IDs ``0`` to ``7``), the maximum period is **4 294 967 ms** (~49.7 days).
+    - For **16-bit timers** (IDs ``8`` to ``31``), the maximum period is **65 ms**.
+    - With ``freq``, the minimum frequency is **1 Hz** and the maximum is **1 000 000 Hz** (1 MHz).
+    - Computed period ticks must fit the selected counter width: **1-4 294 967 295** for 32-bit timers, **1-65 535** for 16-bit timers.
+    - The ``hard`` parameter is supported. When ``True``, the callback executes in ISR context
+      — keep it short and allocation-free (no ``print``, no heap allocation).
+
+Complete example
+^^^^^^^^^^^^^^^^
+
+::
+
+    from machine import Timer
+    import time
+
+    # --- Periodic soft timer (default) ---
+    count = 0
+
+    def on_tick(timer):
+        global count
+        count += 1
+        print("tick", count)
+
+    tim = Timer(0, mode=Timer.PERIODIC, period=500, callback=on_tick)
+    time.sleep(3)          # let it fire ~6 times
+    tim.deinit()
+
+    # --- One-shot timer ---
+    def on_done(timer):
+        print("one-shot fired")
+
+    tim = Timer(1, mode=Timer.ONE_SHOT, period=1000, callback=on_done)
+    time.sleep(2)
+    tim.deinit()
+
+    # --- Frequency-based timer ---
+    def on_freq(timer):
+        print("2 Hz tick")
+
+    tim = Timer(2, mode=Timer.PERIODIC, freq=2, callback=on_freq)
+    time.sleep(3)
+    tim.deinit()
+
+    # --- Hard IRQ timer (callback runs in ISR — must be allocation-free) ---
+    fired = [False]
+
+    def on_hard(timer):
+        fired[0] = True     # list index write is allocation-free
+
+    tim = Timer(0, mode=Timer.ONE_SHOT, period=100, callback=on_hard, hard=True)
+    time.sleep_ms(200)
+    tim.deinit()
+    print("hard fired:", fired[0])

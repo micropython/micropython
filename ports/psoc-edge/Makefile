@@ -300,6 +300,7 @@ MOD_SRC_C += \
 	machine_pin_irq.c \
 	machine_i2c.c\
 	machine_rtc.c \
+	machine_timer.c \
 	machine_bitstream.c \
 	modpsocedge.c \
 
@@ -317,6 +318,7 @@ SRC_C += \
 	scb.c \
 	systick.c \
 	sys_int.c \
+	tcpwm.c \
 
 # List of sources for qstr extraction
 SRC_QSTR += $(SRC_C) $(SHARED_SRC_C) $(MOD_SRC_C) $(GEN_PINS_SRC)
