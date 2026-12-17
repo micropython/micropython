@@ -390,7 +390,7 @@ static void mp_machine_encoder_init_helper_common(machine_encoder_obj_t *self,
     }
 
     if (args[ARG_match].u_obj != mp_const_none) {
-        uint32_t compare = mp_obj_int_get_truncated(args[ARG_match].u_obj) * self->phases_inv;
+        uint32_t compare = mp_obj_get_int_truncated(args[ARG_match].u_obj) * self->phases_inv;
         self->enc_config.positionCompareValue = compare;
         self->instance->LCOMP = (uint16_t)(compare) & 0xffff;        // Lower 16 pos bits.
         self->instance->UCOMP = (uint16_t)(compare >> 16U) & 0xffff; // Upper 16 pos bits.
@@ -409,11 +409,11 @@ static void mp_machine_encoder_init_helper_common(machine_encoder_obj_t *self,
     }
 
     if (args[ARG_max].u_obj != mp_const_none) {
-        self->max_count = mp_obj_int_get_truncated(args[ARG_max].u_obj) * self->phases_inv;
+        self->max_count = mp_obj_get_int_truncated(args[ARG_max].u_obj) * self->phases_inv;
     }
 
     if (args[ARG_min].u_obj != mp_const_none) {
-        self->min_count = mp_obj_int_get_truncated(args[ARG_min].u_obj) * self->phases_inv;
+        self->min_count = mp_obj_get_int_truncated(args[ARG_min].u_obj) * self->phases_inv;
     }
 
     enc_config->positionModulusValue =
@@ -593,7 +593,7 @@ static mp_obj_t machine_encoder_value(size_t n_args, const mp_obj_t *args) {
     }
     uint32_t actual_value = ENC_GetPositionValue(self->instance);
     if (n_args > 1) {
-        uint32_t value = mp_obj_int_get_truncated(args[1]) * self->phases_inv;
+        uint32_t value = mp_obj_get_int_truncated(args[1]) * self->phases_inv;
         // Set the position register
         ENC_SetInitialPositionValue(self->instance, value);
         ENC_DoSoftwareLoadInitialPositionValue(self->instance);
