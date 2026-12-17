@@ -137,7 +137,11 @@ static mp_obj_t mod_thread_stack_size(size_t n_args, const mp_obj_t *args) {
     if (n_args == 0) {
         thread_stack_size = 0;
     } else {
-        thread_stack_size = mp_obj_get_int(args[0]);
+        mp_int_t stack_size = mp_obj_get_int(args[0]);
+        if (stack_size < 0) {
+            mp_raise_ValueError(NULL);
+        }
+        thread_stack_size = stack_size;
     }
     return ret;
 }
