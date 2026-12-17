@@ -113,10 +113,10 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mod_json_dumps_obj, mod_json_dumps);
 //
 // The JSON specification is at http://www.ietf.org/rfc/rfc4627.txt
 // The parser here will parse any valid JSON and return the correct
-// corresponding Python object.  It allows through a superset of JSON, since
-// it treats commas and colons as "whitespace", and doesn't care if
-// brackets/braces are correctly paired.  It will raise a ValueError if the
-// input is outside it's specs.
+// corresponding Python object.  It allows through a superset of JSON, since it
+// doesn't care if brackets/braces are correctly paired, or whether strings
+// contain either non-printable characters or invalid unicode codepoints.  It
+// will raise a ValueError if the input is outside its specs.
 //
 // Most of the work is parsing the primitives (null, false, true, numbers,
 // strings).  It does 1 pass over the input stream.  It tries to be fast and
@@ -156,6 +156,7 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
     mp_obj_t stack_top = MP_OBJ_NULL;
     const mp_obj_type_t *stack_top_type = NULL;
     mp_obj_t stack_key = MP_OBJ_NULL;
+    char separator = '\0';
     S_NEXT(s);
     for (;;) {
     cont:
@@ -170,6 +171,11 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
         switch (cur) {
             case ',':
             case ':':
+                if (separator != '\0') {
+                    goto fail;
+                }
+                separator = cur;
+                goto cont;
             case ' ':
             case '\t':
             case '\n':
@@ -233,6 +239,10 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
                                 vstr_add_char(&vstr, num);
                                 goto str_cont;
                             }
+                            default:
+                                if (c != '/' && c != '\"') {
+                                    goto fail;
+                                }
                         }
                     }
                     vstr_add_byte(&vstr, c);
@@ -274,6 +284,9 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
                     next = mp_parse_num_float(vstr.buf, vstr.len, false, NULL);
                 } else {
                     next = mp_parse_num_integer(vstr.buf, vstr.len, 10, NULL);
+                    if (vstr.len > 1 && vstr.buf[vstr.buf[0] == '-'] == '0') {
+                        goto fail;
+                    }
                 }
                 break;
             }
@@ -291,6 +304,10 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
                     // no object at all
                     goto fail;
                 }
+                if (stack_key != MP_OBJ_NULL) {
+                    // dict key with no value
+                    goto fail;
+                }
                 if (stack.len == 0) {
                     // finished; compound object
                     goto success;
@@ -298,6 +315,7 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
                 stack.len -= 1;
                 stack_top = stack.items[stack.len];
                 stack_top_type = mp_obj_get_type(stack_top);
+                separator = '\0';
                 goto cont;
             }
             default:
@@ -313,14 +331,28 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
         } else {
             // append to list or dict
             if (stack_top_type == &mp_type_list) {
+                size_t len = ((mp_obj_list_t *)MP_OBJ_TO_PTR(stack_top))->len;
+                if ((len > 0 && separator != ',') || (len == 0 && separator != '\0')) {
+                    goto fail;
+                }
                 mp_obj_list_append(stack_top, next);
             } else {
                 if (stack_key == MP_OBJ_NULL) {
+                    if (!mp_obj_is_str(next)) {
+                        goto fail;
+                    }
+                    size_t len = mp_obj_dict_len(stack_top);
+                    if ((len > 0 && separator != ',') || (len == 0 && separator != '\0')) {
+                        goto fail;
+                    }
                     stack_key = next;
                     if (enter) {
                         goto fail;
                     }
                 } else {
+                    if (separator != ':') {
+                        goto fail;
+                    }
                     mp_obj_dict_store(stack_top, stack_key, next);
                     stack_key = MP_OBJ_NULL;
                 }
@@ -336,8 +368,12 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
                 stack_top_type = mp_obj_get_type(stack_top);
             }
         }
+        separator = '\0';
     }
 success:
+    if (separator != '\0') {
+        goto fail;
+    }
     // eat trailing whitespace
     while (unichar_isspace(S_CUR(s))) {
         S_NEXT(s);
