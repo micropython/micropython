@@ -46,6 +46,8 @@ typedef struct _machine_adc_obj_t {
     uint8_t avg;
     uint8_t bits;
     uint8_t vref;
+    int32_t sample_ns;
+    uint8_t samplen;
     #if MICROPY_PY_MACHINE_ADC_READ_TIMED
     int8_t dma_channel;
     int8_t tc_index;
@@ -67,6 +69,7 @@ static uint8_t adc_vref_table[] = {
 #define DEFAULT_ADC_VREF    (3)
 #endif
 #define MAX_ADC_VREF        (4)
+#define ADC_CYCLE_MHZ        3
 
 #define ADC_EVSYS_CHANNEL    0
 
@@ -94,6 +97,7 @@ static uint8_t adc_vref_table[] = {
 #define DEFAULT_ADC_VREF    (3)
 #endif
 #define MAX_ADC_VREF        (5)
+#define ADC_CYCLE_MHZ        12
 
 typedef struct _device_mgmt_t {
     bool init;
@@ -172,19 +176,24 @@ static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_p
     (void)kind;
     machine_adc_obj_t *self = MP_OBJ_TO_PTR(self_in);
 
-    mp_printf(print, "ADC(%q, device=%u, channel=%u, bits=%u, average=%u, vref=%d)",
+    mp_printf(print, "ADC(%q, device=%u, channel=%u, bits=%u, average=%u, vref=%d, sample_ns=%d)",
         pin_find_by_id(self->id)->name, self->adc_config.device,
-        self->adc_config.channel, self->bits, 1 << self->avg, self->vref);
+        self->adc_config.channel, self->bits, 1 << self->avg, self->vref, self->sample_ns);
 }
 
 static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
 
-    enum { ARG_id, ARG_bits, ARG_average, ARG_vref, ARG_callback };
+    enum { ARG_id, ARG_bits, ARG_average, ARG_vref, ARG_sample_ns, ARG_callback };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_id,       MP_ARG_REQUIRED | MP_ARG_OBJ },
         { MP_QSTR_bits,     MP_ARG_INT, {.u_int = DEFAULT_ADC_BITS} },
         { MP_QSTR_average,  MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = DEFAULT_ADC_AVG} },
         { MP_QSTR_vref,     MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = DEFAULT_ADC_VREF} },
+        #if defined(MCU_SAMD51)
+        { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = -1} },
+        #else
+        { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 2000} },
+        #endif
         #if MICROPY_PY_MACHINE_ADC_READ_TIMED
         { MP_QSTR_callback, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
         #endif
@@ -220,6 +229,7 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
     if (0 <= vref && vref <= MAX_ADC_VREF) {
         self->vref = vref;
     }
+    self->sample_ns = args[ARG_sample_ns].u_int;
     // flag the device/channel as being in use.
     ch_busy_flags |= (1 << (self->adc_config.device * 16 + self->adc_config.channel));
     device_mgmt[self->adc_config.device].init = false;
@@ -260,6 +270,7 @@ static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
     adc->INPUTCTRL.reg = ADC_INPUTCTRL_MUXNEG_GND | self->adc_config.channel;
     // Set the resolution to 16 bit with AVG enabled or to 8-12 bit w/o average.
     adc->CTRLB.bit.RESSEL = (self->avg != 0 ? ADC_CTRLB_RESSEL_16BIT_Val : resolution[(self->bits - 8) / 2]);
+    adc->SAMPCTRL.reg = self->samplen;
 
     #if defined(MCU_SAMD21)
     // Stop the ADC sampling by timer
@@ -454,6 +465,22 @@ static void adc_init(machine_adc_obj_t *self) {
         ADC->CALIB.reg = ADC_CALIB_BIAS_CAL(bias) | ADC_CALIB_LINEARITY_CAL(linearity);
         // Divide a 48MHz clock by 32 to obtain 1.5 MHz clock to adc
         adc->CTRLB.reg = ADC_CTRLB_PRESCALER_DIV32;
+        // Set the sampling time
+        uint32_t samplen;
+        if (self->sample_ns >= 0) {
+            samplen = self->sample_ns * ADC_CYCLE_MHZ / 1000;
+            if (samplen > 0) {
+                samplen -= 1;
+            }
+            if (samplen > 63) {
+                samplen = 63;
+            }
+        } else {
+            samplen = 0;
+        }
+        // Set the actual sample_ns value for reporting
+        self->sample_ns = (samplen + 1) * 1000 / ADC_CYCLE_MHZ;
+        self->samplen = (uint8_t)samplen;
         // Enable ADC and wait to be ready
         adc->CTRLA.bit.ENABLE = 1;
         while (adc->STATUS.bit.SYNCBUSY) {
@@ -490,8 +517,22 @@ static void adc_init(machine_adc_obj_t *self) {
         adc->CALIB.reg = ADC_CALIB_BIASCOMP(biascomp) | ADC_CALIB_BIASR2R(biasr2r) | ADC_CALIB_BIASREFBUF(biasrefbuf);
         // Divide 48MHz clock by 4 to obtain 12 MHz clock to adc
         adc->CTRLA.reg = ADC_CTRLA_PRESCALER_DIV4;
-        // Enable the offset compensation
-        adc->SAMPCTRL.reg = ADC_SAMPCTRL_OFFCOMP;
+        // Enable the offset compensation or set sampling time
+        if (self->sample_ns < 0) {
+            self->sample_ns = 333;  // Fixed at samplen = 4;
+            self->samplen = ADC_SAMPCTRL_OFFCOMP;
+        } else {
+            uint32_t samplen = self->sample_ns * ADC_CYCLE_MHZ / 1000;
+            if (samplen > 0) {
+                samplen -= 1;
+            }
+            if (samplen > 63) {
+                samplen = 63;
+            }
+            // Set the actual sample_ns value for reporting
+            self->sample_ns = (samplen + 1) * 1000 / ADC_CYCLE_MHZ;
+            self->samplen = (uint8_t)samplen;
+        }
         // Enable ADC and wait to be ready
         adc->CTRLA.bit.ENABLE = 1;
         while (adc->SYNCBUSY.bit.ENABLE) {
