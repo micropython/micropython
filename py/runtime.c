@@ -574,7 +574,8 @@ mp_obj_t MICROPY_WRAP_MP_BINARY_OP(mp_binary_op)(mp_binary_op_t op, mp_obj_t lhs
                     }
                     // to reduce stack usage we don't pass a temp array of the 2 items
                     mp_obj_tuple_t *tuple = MP_OBJ_TO_PTR(mp_obj_new_tuple(2, NULL));
-                    tuple->items[0] = MP_OBJ_NEW_SMALL_INT(mp_small_int_floor_divide(lhs_val, rhs_val));
+                    // the quotient doesn't fit in a small int if lhs is the minimum value and rhs is -1
+                    tuple->items[0] = mp_obj_new_int(mp_small_int_floor_divide(lhs_val, rhs_val));
                     tuple->items[1] = MP_OBJ_NEW_SMALL_INT(mp_small_int_modulo(lhs_val, rhs_val));
                     return MP_OBJ_FROM_PTR(tuple);
                 }
