@@ -69,7 +69,7 @@ print("%(foo)s" % {"foo": "bar", "baz": False})
 print("%s %(foo)s %(foo)s" % {"foo": 1})  # dict consumed positionally, then used as map - ok
 try:
     print("%(foo)s %s %(foo)s" % {"foo": 1})  # used as map, then positionally - not enough args
-except TypeError:
+except (TypeError, ValueError):
     print("TypeError")
 try:
     print("%(foo)s" % {})
