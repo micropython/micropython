@@ -545,7 +545,7 @@ static void _wait_for_pending_responses(esp_espnow_obj_t *self) {
     }
 }
 
-// ESPNow.send(peer_addr, message, [sync (=true), size])
+// ESPNow.send(peer_addr, message, [sync (=true)])
 // ESPNow.send(message)
 // Send a message to the peer's mac address. Optionally wait for a response.
 // If peer_addr == None or any non-true value, send to all registered peers.
