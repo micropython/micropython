@@ -35,6 +35,7 @@
 typedef struct _micropython_ringio_obj_t {
     mp_obj_base_t base;
     ringbuf_t ringbuffer;
+    mp_obj_t buf_obj; // keep a reference to the buffer object so it isn't collected
 } micropython_ringio_obj_t;
 
 static mp_obj_t micropython_ringio_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
@@ -49,6 +50,7 @@ static mp_obj_t micropython_ringio_make_new(const mp_obj_type_t *type, size_t n_
         mp_raise_ValueError(NULL);
     }
     micropython_ringio_obj_t *self = mp_obj_malloc(micropython_ringio_obj_t, type);
+    self->buf_obj = args[0];
     self->ringbuffer.buf = bufinfo.buf;
     self->ringbuffer.size = bufinfo.len;
     self->ringbuffer.iget = self->ringbuffer.iput = 0;
