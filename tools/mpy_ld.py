@@ -576,7 +576,7 @@ def build_got_xtensa(env):
             existing = struct.unpack_from("<I", sec.data, r["r_offset"])[0]
             if s_type == "STT_SECTION":
                 assert r["r_addend"] == 0
-                name = "{}+0x{:x}".format(s.section.name, existing)
+                name = "{}:{}+0x{:x}".format(s.section.filename, s.section.name, existing)
             else:
                 assert existing == 0
                 name = s.name
