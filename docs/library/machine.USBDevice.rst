@@ -69,7 +69,7 @@ Constructors
 Methods
 -------
 
-.. method:: USBDevice.config(desc_dev, desc_cfg, desc_strs=None, open_itf_cb=None, reset_cb=None, control_xfer_cb=None, xfer_cb=None)
+.. method:: USBDevice.config(desc_dev, desc_cfg, desc_strs, open_itf_cb=None, reset_cb=None, control_xfer_cb=None, xfer_cb=None, desc_bos=None, *, vendor_control=False)
 
     Configures the ``USBDevice`` singleton object with the USB runtime device
     state and callback functions:
@@ -99,6 +99,14 @@ Methods
        subscript lookup can return ``None``, raise ``KeyError``, or raise
        ``IndexError``.
 
+    - ``desc_bos`` - Optional bytes-like object containing the complete USB
+      Binary Device Object Store (BOS) descriptor, including its capability
+      descriptors. If ``None``, a request for the BOS descriptor stalls. The
+      device keeps a reference to this object, as with the device and
+      configuration descriptors.
+      Descriptor buffers must not be resized or modified while the device is
+      active or a transfer may still be in progress.
+
     - ``open_itf_cb`` - This callback is called once for each interface
       or Interface Association Descriptor in response to a Set
       Configuration request from the USB Host (the final stage before
@@ -120,6 +128,15 @@ Methods
     - ``control_xfer_cb`` - This callback is called one or more times
       for each USB control transfer (device Endpoint 0). It takes two
       arguments.
+
+      If ``vendor_control`` is true, TinyUSB forwards vendor requests for any
+      recipient to this callback while the runtime USB device is active,
+      including requests addressed to built-in interfaces. The callback must
+      reject vendor requests it does not handle. It can inspect
+      ``bmRequestType`` and ``wIndex`` to determine the recipient and target.
+      By default vendor requests are rejected. Other requests are routed
+      according to TinyUSB's handling and interface or endpoint ownership;
+      some standard requests are also forwarded.
 
       The first argument is the control transfer stage. It is one of:
 
