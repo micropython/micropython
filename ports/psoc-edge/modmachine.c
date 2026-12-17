@@ -53,6 +53,7 @@ void machine_deinit(void) {
     #if MICROPY_PY_MACHINE_I2C_TARGET
     machine_i2c_target_deinit_all();
     #endif
+    machine_spi_deinit_all();
 }
 
 // machine.idle()
