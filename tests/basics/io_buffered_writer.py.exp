@@ -9,3 +9,5 @@ OSError
 writing bytearray(b'foobar')
 flushed
 flushed
+ValueError
+ValueError
