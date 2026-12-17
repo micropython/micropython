@@ -1520,6 +1520,9 @@ mp_obj_t mp_obj_cast_to_native_base(mp_obj_t self_in, mp_const_obj_t native_type
         return MP_OBJ_NULL;
     } else {
         mp_obj_instance_t *self = (mp_obj_instance_t *)MP_OBJ_TO_PTR(self_in);
+        if (self->subobj[0] == MP_OBJ_FROM_PTR(&mp_native_base_init_wrapper_obj)) {
+            return MP_OBJ_NULL;
+        }
         return self->subobj[0];
     }
 }
