@@ -36,12 +36,17 @@
 // External SPI flash, MX66UW1G45GXDI00.
 #define MICROPY_HW_XSPIFLASH_SIZE_BITS_LOG2     (30)
 
+// ROMFS config: partition 0 at the end of the external flash, see romfs.ld.
+#define MICROPY_HW_ROMFS_ENABLE_EXTERNAL_XSPI   (1)
+#define MICROPY_HW_ROMFS_XSPI_SPIBDEV_OBJ       (&spi_bdev)
+#define MICROPY_HW_ROMFS_ENABLE_PART0           (1)
+
 // SPI flash, block device config.
 #define MICROPY_HW_BDEV_SPIFLASH                (&spi_bdev)
 #define MICROPY_HW_BDEV_SPIFLASH_EXTENDED       (&spi_bdev)
 #define MICROPY_HW_BDEV_SPIFLASH_CONFIG         (&spiflash_config)
 #define MICROPY_HW_BDEV_SPIFLASH_OFFSET_BYTES   (4 * 1024 * 1024)
-#define MICROPY_HW_BDEV_SPIFLASH_SIZE_BYTES     (124 * 1024 * 1024)
+#define MICROPY_HW_BDEV_SPIFLASH_SIZE_BYTES     (100 * 1024 * 1024)
 
 // UART buses
 #define MICROPY_HW_UART1_TX                     (pyb_pin_UART1_TX)
