@@ -26,3 +26,10 @@ try:
     print(mv[slice_max + 1 : slice_max + 2])
 except OverflowError:
     print("OverflowError")
+
+# slicing a slice should also not overflow the internal index
+mv2 = mv[slice_max:]
+try:
+    print(mv2[1:])
+except OverflowError:
+    print("OverflowError")
