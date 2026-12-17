@@ -1,6 +1,10 @@
 # Test TaskGroups
 # requires: async float
 
+# This test is covered by an .exp file because we're still testing against
+# CPython <3.11, which does not have task groups (or ExceptionGroup).
+# TODO: revisit when this is no longer the case.
+
 import sys
 
 try:
