@@ -194,15 +194,15 @@ static mp_obj_t task_done(mp_obj_t self_in) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(task_done_obj, task_done);
 
-static mp_obj_t task_cancel(mp_obj_t self_in) {
-    mp_obj_task_t *self = MP_OBJ_TO_PTR(self_in);
+static mp_obj_t task_cancel(size_t n_args, const mp_obj_t *args) {
+    mp_obj_task_t *self = MP_OBJ_TO_PTR(args[0]);
     // Check if task is already finished.
     if (TASK_IS_DONE(self)) {
         return mp_const_false;
     }
     // Can't cancel self (not supported yet).
     mp_obj_t cur_task = mp_obj_dict_get(mp_asyncio_context, MP_OBJ_NEW_QSTR(MP_QSTR_cur_task));
-    if (self_in == cur_task) {
+    if (args[0] == cur_task) {
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("can't cancel self"));
     }
     // If Task waits on another task then forward the cancel to the one it's waiting on.
@@ -237,7 +237,7 @@ static mp_obj_t task_cancel(mp_obj_t self_in) {
 
     return mp_const_true;
 }
-static MP_DEFINE_CONST_FUN_OBJ_1(task_cancel_obj, task_cancel);
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(task_cancel_obj, 1, 2, task_cancel);
 
 static void task_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {
     mp_obj_task_t *self = MP_OBJ_TO_PTR(self_in);
@@ -302,6 +302,15 @@ static mp_obj_t task_iternext(mp_obj_t self_in) {
     return mp_const_none;
 }
 
+static mp_obj_t task_unary_op(mp_unary_op_t op, mp_obj_t self_in) {
+    switch (op) {
+        case MP_UNARY_OP_HASH:
+            return MP_OBJ_NEW_SMALL_INT((mp_uint_t)self_in);
+        default:
+            return MP_OBJ_NULL;      // op not supported
+    }
+}
+
 static const mp_getiter_iternext_custom_t task_getiter_iternext = {
     .getiter = task_getiter,
     .iternext = task_iternext,
@@ -312,6 +321,7 @@ static MP_DEFINE_CONST_OBJ_TYPE(
     MP_QSTR_Task,
     MP_TYPE_FLAG_ITER_IS_CUSTOM,
     make_new, task_make_new,
+    unary_op, task_unary_op,
     attr, task_attr,
     iter, &task_getiter_iternext
     );
