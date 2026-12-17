@@ -809,7 +809,7 @@ static mp_obj_t str_splitlines(size_t n_args, const mp_obj_t *pos_args, mp_map_t
                 match = 1;
                 break;
             } else if (*s == '\r') {
-                if (s[1] == '\n') {
+                if (s + 1 < top && s[1] == '\n') {
                     match = 2;
                 } else {
                     match = 1;
