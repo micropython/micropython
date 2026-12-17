@@ -287,16 +287,22 @@ static void mp_usbd_ll_init_hs(void) {
 
         #if defined(STM32N6)
 
+        // Hold the core and the PHY in reset while their clocks come on and the PHY is
+        // set for its 24MHz reference, then release the PHY, give its PLL time to lock,
+        // and release the core (because the core's reset completes in the PHY domain).
         __HAL_RCC_USB1_OTG_HS_FORCE_RESET();
         __HAL_RCC_USB1_OTG_HS_PHY_FORCE_RESET();
-        __HAL_RCC_USB1_OTG_HS_PHY_RELEASE_RESET();
-        __HAL_RCC_USB1_OTG_HS_RELEASE_RESET();
 
         LL_AHB5_GRP1_EnableClock(LL_AHB5_GRP1_PERIPH_OTG1);
         LL_AHB5_GRP1_EnableClock(LL_AHB5_GRP1_PERIPH_OTGPHY1);
 
         // Select 24MHz clock.
         MODIFY_REG(USB1_HS_PHYC->USBPHYC_CR, USB_USBPHYC_CR_FSEL, 2 << USB_USBPHYC_CR_FSEL_Pos);
+
+        mp_hal_delay_us(100);
+        __HAL_RCC_USB1_OTG_HS_PHY_RELEASE_RESET();
+        mp_hal_delay_us(1000);
+        __HAL_RCC_USB1_OTG_HS_RELEASE_RESET();
 
         #else
 
