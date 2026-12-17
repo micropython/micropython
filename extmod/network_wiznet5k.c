@@ -175,6 +175,7 @@ static void wiz_cs_deselect(void) {
     mp_hal_pin_high(wiznet5k_obj.cs);
 }
 
+#if _WIZCHIP_ != W6300
 static void wiz_spi_read(uint8_t *buf, uint16_t len) {
     wiznet5k_obj.spi_transfer(wiznet5k_obj.spi, len, buf, buf);
 }
@@ -192,6 +193,49 @@ static uint8_t wiz_spi_readbyte() {
 static void wiz_spi_writebyte(const uint8_t buf) {
     wiznet5k_obj.spi_transfer(wiznet5k_obj.spi, 1, &buf, NULL);
 }
+#endif
+
+#if _WIZCHIP_ == W6300
+// A W6300 frame is the opcode, sent one bit per clock on io0 in every QSPI
+// mode, then the 16-bit address and a dummy byte using all the lines of the
+// mode.  The bus sends 1, 2 or 4 bits per clock, so spread the opcode out to
+// put one of its bits on io0 each clock.  Data then follows on all the lines,
+// so a dual or quad bus has to be half duplex: an SPI transfer either writes
+// or, given somewhere to put it, reads.
+static size_t wiz_qspi_header(uint8_t *hdr, uint8_t opcode, uint16_t addr) {
+    size_t n = 0;
+    #if _WIZCHIP_QSPI_MODE_ == QSPI_QUAD_MODE
+    for (int bit = 6; bit >= 0; bit -= 2) {
+        hdr[n++] = ((opcode >> (bit + 1)) & 1) << 4 | ((opcode >> bit) & 1);
+    }
+    #elif _WIZCHIP_QSPI_MODE_ == QSPI_DUAL_MODE
+    for (int bit = 4; bit >= 0; bit -= 4) {
+        hdr[n++] = ((opcode >> (bit + 3)) & 1) << 6 | ((opcode >> (bit + 2)) & 1) << 4
+            | ((opcode >> (bit + 1)) & 1) << 2 | ((opcode >> bit) & 1);
+    }
+    #else
+    hdr[n++] = opcode;
+    #endif
+    hdr[n++] = addr >> 8;
+    hdr[n++] = addr;
+    hdr[n++] = 0;
+    return n;
+}
+
+static void wiz_qspi_read(uint8_t opcode, uint16_t addr, uint8_t *buf, uint16_t len) {
+    uint8_t hdr[7];
+    size_t n = wiz_qspi_header(hdr, opcode, addr);
+    wiznet5k_obj.spi_transfer(wiznet5k_obj.spi, n, hdr, NULL);
+    wiznet5k_obj.spi_transfer(wiznet5k_obj.spi, len, buf, buf);
+}
+
+static void wiz_qspi_write(uint8_t opcode, uint16_t addr, uint8_t *buf, uint16_t len) {
+    uint8_t hdr[7];
+    size_t n = wiz_qspi_header(hdr, opcode, addr);
+    wiznet5k_obj.spi_transfer(wiznet5k_obj.spi, n, hdr, NULL);
+    wiznet5k_obj.spi_transfer(wiznet5k_obj.spi, len, buf, NULL);
+}
+#endif
 
 static void wiznet5k_get_mac_address(wiznet5k_obj_t *self, uint8_t mac[6]) {
     (void)self;
@@ -935,9 +979,14 @@ static mp_obj_t wiznet5k_make_new(const mp_obj_type_t *type, size_t n_args, size
     wiznet5k_obj.netif.flags = 0;
     #endif
 
-    #ifdef MICROPY_HW_WIZNET_SPI_ID
+    #if defined(MICROPY_HW_WIZNET_SPI_ID) || defined(MICROPY_HW_WIZNET_SPI_MAKE_NEW)
     // Allow auto-configuration of SPI if defined for board and no args passed
     if (n_args == 0 && n_kw == 0) {
+        #ifdef MICROPY_HW_WIZNET_SPI_MAKE_NEW
+        // The board builds the bus itself, eg because the chip is wired to
+        // pins no SPI peripheral can use.
+        spi = MP_OBJ_TO_PTR(MICROPY_HW_WIZNET_SPI_MAKE_NEW());
+        #else
         // Initialize SPI.
         mp_obj_t spi_obj = MP_OBJ_NEW_SMALL_INT(MICROPY_HW_WIZNET_SPI_SCK);
         mp_obj_t miso_obj = MP_OBJ_NEW_SMALL_INT(MICROPY_HW_WIZNET_SPI_MISO);
@@ -950,6 +999,7 @@ static mp_obj_t wiznet5k_make_new(const mp_obj_type_t *type, size_t n_args, size
             MP_ROM_QSTR(MP_QSTR_mosi), mp_pin_make_new(NULL, 1, 0, &mosi_obj),
         };
         spi = MP_OBJ_TO_PTR(MP_OBJ_TYPE_GET_SLOT(&machine_spi_type, make_new)((mp_obj_t)&machine_spi_type, 2, 3, args));
+        #endif
 
         cs = mp_hal_get_pin_obj(mp_pin_make_new(NULL, 1, 0, (mp_obj_t[]) {MP_OBJ_NEW_SMALL_INT(MICROPY_HW_WIZNET_PIN_CS)}));
         rst = mp_hal_get_pin_obj(mp_pin_make_new(NULL, 1, 0, (mp_obj_t[]) {MP_OBJ_NEW_SMALL_INT(MICROPY_HW_WIZNET_PIN_RST)}));
@@ -1104,6 +1154,9 @@ static mp_obj_t wiznet5k_active(size_t n_args, const mp_obj_t *args) {
                 reg_wizchip_cs_cbfunc(wiz_cs_select, wiz_cs_deselect);
                 reg_wizchip_spi_cbfunc(wiz_spi_readbyte, wiz_spi_writebyte, wiz_spi_read, wiz_spi_write);
                 reg_wizchip_spiburst_cbfunc(wiz_spi_read, wiz_spi_write);
+                #elif _WIZCHIP_ == W6300
+                reg_wizchip_cs_cbfunc(wiz_cs_select, wiz_cs_deselect);
+                reg_wizchip_qspi_cbfunc(wiz_qspi_read, wiz_qspi_write);
                 #else
                 reg_wizchip_cs_cbfunc(wiz_cs_select, wiz_cs_deselect);
                 reg_wizchip_spi_cbfunc(wiz_spi_readbyte, wiz_spi_writebyte);

@@ -178,6 +178,7 @@ set(MICROPY_SOURCE_PORT
     machine_i2c.c
     machine_pin.c
     machine_rtc.c
+    machine_pio_spi.c
     machine_spi.c
     machine_timer.c
     main.c
@@ -207,6 +208,7 @@ set(MICROPY_SOURCE_QSTR
     ${MICROPY_PORT_DIR}/machine_i2c.c
     ${MICROPY_PORT_DIR}/machine_pin.c
     ${MICROPY_PORT_DIR}/machine_rtc.c
+    ${MICROPY_PORT_DIR}/machine_pio_spi.c
     ${MICROPY_PORT_DIR}/machine_spi.c
     ${MICROPY_PORT_DIR}/machine_timer.c
     ${MICROPY_PORT_DIR}/machine_uart.c
@@ -474,6 +476,13 @@ if (MICROPY_PY_NETWORK_WIZNET5K)
         _WIZCHIP_=${MICROPY_PY_NETWORK_WIZNET5K}
     )
 
+    # The W6300 talks QSPI; the board picks how many data lines it uses.
+    if (MICROPY_HW_WIZNET_QSPI_MODE)
+        target_compile_definitions(${MICROPY_TARGET} PRIVATE
+            _WIZCHIP_QSPI_MODE_=${MICROPY_HW_WIZNET_QSPI_MODE}
+        )
+    endif()
+
     target_include_directories(${MICROPY_TARGET} PRIVATE
         ${MICROPY_DIR}/lib/wiznet5k/
     )
@@ -485,6 +494,7 @@ if (MICROPY_PY_NETWORK_WIZNET5K)
         ${MICROPY_DIR}/lib/wiznet5k/Ethernet/W5300/w5300.c
         ${MICROPY_DIR}/lib/wiznet5k/Ethernet/W5500/w5500.c
         ${MICROPY_DIR}/lib/wiznet5k/Ethernet/W6100/w6100.c
+        ${MICROPY_DIR}/lib/wiznet5k/Ethernet/W6300/w6300.c
         ${MICROPY_DIR}/lib/wiznet5k/Ethernet/socket.c
         ${MICROPY_DIR}/lib/wiznet5k/Ethernet/wizchip_conf.c
         ${MICROPY_DIR}/lib/wiznet5k/Internet/DNS/dns.c

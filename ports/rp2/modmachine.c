@@ -57,8 +57,15 @@
 #define RP2_RESET_PWRON (1)
 #define RP2_RESET_WDT (3)
 
+#if MICROPY_PY_MACHINE_PIOSPI
+#define MICROPY_PY_MACHINE_PIOSPI_ENTRY { MP_ROM_QSTR(MP_QSTR_PIOSPI), MP_ROM_PTR(&machine_pio_spi_type) },
+#else
+#define MICROPY_PY_MACHINE_PIOSPI_ENTRY
+#endif
+
 #define MICROPY_PY_MACHINE_EXTRA_GLOBALS \
     { MP_ROM_QSTR(MP_QSTR_Pin),                 MP_ROM_PTR(&machine_pin_type) }, \
+    MICROPY_PY_MACHINE_PIOSPI_ENTRY \
     { MP_ROM_QSTR(MP_QSTR_RTC),                 MP_ROM_PTR(&machine_rtc_type) }, \
     { MP_ROM_QSTR(MP_QSTR_Timer),               MP_ROM_PTR(&machine_timer_type) }, \
     \
