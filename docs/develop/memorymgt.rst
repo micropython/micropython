@@ -202,10 +202,17 @@ C code allocates such buffers with ``m_new_with_no_gc_pointers()``, or by
 passing ``GC_ALLOC_FLAG_CONTAINS_NO_GC_POINTERS`` to ``gc_alloc()``.  Only use
 these for memory that will never hold a pointer to a heap object.
 
+Resizing keeps a buffer's scan bit, but a zero-length allocation returns
+``NULL`` and has no bit to keep.  Grow buffers that may start empty with
+``m_renew_with_no_gc_pointers()``, which allocates them as containing no GC
+pointers when passed ``NULL``.
+
 If a pure-data buffer is later used to hold heap pointers, it must be marked
 for scanning, otherwise the objects it points to may be freed while still in
 use.  From C, call ``gc_buf_contains_ptrs(ptr)``, where *ptr* may point anywhere
 within the allocation.  From Python, call `micropython.buf_contains_ptrs()`.
+A buffer with no allocation yet has nothing to mark, so mark it after it has
+grown.
 This is necessary only when addresses of heap objects are stored manually: for
 example via :mod:`uctypes`, `machine.mem32`, viper or inline assembler, or from
 C code that stores ``mp_obj_t`` values into a buffer it did not allocate.
