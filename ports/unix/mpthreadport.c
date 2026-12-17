@@ -324,11 +324,7 @@ void mp_thread_finish(void) {
     mp_thread_unix_end_atomic_section();
 }
 
-void mp_thread_mutex_init(mp_thread_mutex_t *mutex) {
-    pthread_mutex_init(mutex, NULL);
-}
-
-int mp_thread_mutex_lock(mp_thread_mutex_t *mutex, int wait) {
+static inline int mp_thread_pthread_mutex_lock(pthread_mutex_t *mutex, int wait) {
     int ret;
     if (wait) {
         ret = pthread_mutex_lock(mutex);
@@ -346,10 +342,49 @@ int mp_thread_mutex_lock(mp_thread_mutex_t *mutex, int wait) {
     return -ret;
 }
 
-void mp_thread_mutex_unlock(mp_thread_mutex_t *mutex) {
+static inline void mp_thread_pthread_mutex_unlock(pthread_mutex_t *mutex) {
     pthread_mutex_unlock(mutex);
     // TODO check return value
 }
+
+#if defined(__QNX__)
+
+void mp_thread_mutex_init(mp_thread_mutex_t *mutex) {
+    sem_init(mutex, 0, 1);
+}
+
+int mp_thread_mutex_lock(mp_thread_mutex_t *mutex, int wait) {
+    int ret;
+    do {
+        ret = wait ? sem_wait(mutex) : sem_trywait(mutex);
+    } while (ret == -1 && errno == EINTR);
+    if (ret == 0) {
+        return 1;
+    } else if (!wait && errno == EAGAIN) {
+        return 0;
+    }
+    return -errno;
+}
+
+void mp_thread_mutex_unlock(mp_thread_mutex_t *mutex) {
+    sem_post(mutex);
+}
+
+#else
+
+void mp_thread_mutex_init(mp_thread_mutex_t *mutex) {
+    pthread_mutex_init(mutex, NULL);
+}
+
+int mp_thread_mutex_lock(mp_thread_mutex_t *mutex, int wait) {
+    return mp_thread_pthread_mutex_lock(mutex, wait);
+}
+
+void mp_thread_mutex_unlock(mp_thread_mutex_t *mutex) {
+    mp_thread_pthread_mutex_unlock(mutex);
+}
+
+#endif
 
 #if MICROPY_PY_THREAD_RECURSIVE_MUTEX
 
@@ -362,11 +397,11 @@ void mp_thread_recursive_mutex_init(mp_thread_recursive_mutex_t *mutex) {
 }
 
 int mp_thread_recursive_mutex_lock(mp_thread_recursive_mutex_t *mutex, int wait) {
-    return mp_thread_mutex_lock(mutex, wait);
+    return mp_thread_pthread_mutex_lock(mutex, wait);
 }
 
 void mp_thread_recursive_mutex_unlock(mp_thread_recursive_mutex_t *mutex) {
-    mp_thread_mutex_unlock(mutex);
+    mp_thread_pthread_mutex_unlock(mutex);
 }
 
 #endif // MICROPY_PY_THREAD_RECURSIVE_MUTEX

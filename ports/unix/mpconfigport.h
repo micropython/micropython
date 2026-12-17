@@ -47,6 +47,8 @@
     #define MICROPY_PY_SYS_PLATFORM  "darwin"
 #elif defined(__FreeBSD__)
     #define MICROPY_PY_SYS_PLATFORM  "freebsd"
+#elif defined(__QNX__)
+    #define MICROPY_PY_SYS_PLATFORM  "qnx"
 #else
     #define MICROPY_PY_SYS_PLATFORM  "linux"
 #endif
@@ -216,8 +218,8 @@ static inline unsigned long mp_random_seed_init(void) {
 // of the fields [in struct dirent] not defined in POSIX.1 by testing whether
 // the macros [...], _DIRENT_HAVE_D_TYPE are defined."
 // Other libc's don't define it, but proactively assume that dirent->d_type
-// is available on a modern *nix system.
-#ifndef _DIRENT_HAVE_D_TYPE
+// is available on a modern *nix system (QNX's struct dirent has no d_type).
+#if !defined(_DIRENT_HAVE_D_TYPE) && !defined(__QNX__)
 #define _DIRENT_HAVE_D_TYPE (1)
 #endif
 // This macro is not provided by glibc but we need it so ports that don't have
