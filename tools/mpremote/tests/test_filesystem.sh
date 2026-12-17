@@ -211,6 +211,11 @@ echo -----
 # try to delete existing folder in mounted filesystem
 $MPREMOTE mount "${TMP}" + rm -rv :package || echo "expect error"
 echo -----
+# rm -r on the mount root must not delete files on the host
+mkdir "${TMP}/guard" && touch "${TMP}/guard/keep.py"
+$MPREMOTE mount "${TMP}/guard" + rm -r :. || echo "expect error"
+ls "${TMP}/guard"
+echo -----
 # fs without command should raise error
 $MPREMOTE fs 2>/dev/null || echo "expect error: $?"
 echo -----
