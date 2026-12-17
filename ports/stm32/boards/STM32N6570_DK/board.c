@@ -34,6 +34,13 @@
 #define BSEC_HWS_HSLV_VDDIO3    (1U << 15)
 #define BSEC_HWS_HSLV_VDDIO5    (1U << 13)
 
+// Whether to program the HSLV fuses that aren't set yet. A board set up for 1.8V
+// signalling can set this to 0, for example to leave a shared kit's OTP as it is:
+// a bus then only uses its 1.8V range if its fuse is already set.
+#ifndef MICROPY_HW_PROGRAM_HSLV_FUSES
+#define MICROPY_HW_PROGRAM_HSLV_FUSES (1)
+#endif
+
 // Use fixed I/O compensation codes: automatic compensation can distort output edges, and add
 // jitter at the temperatures where its codes change (ES0620 erratum 2.2.20).
 #define IO_COMPENSATION_FIXED (SYSCFG_VDDCCCR_CS | 8 << SYSCFG_VDDCCCR_RAPSRC_Pos | 7 << SYSCFG_VDDCCCR_RANSRC_Pos)
@@ -53,7 +60,7 @@ static void board_config_vdd(void) {
     const uint32_t mask = BSEC_HWS_HSLV_VDDIO3 | BSEC_HWS_HSLV_VDDIO5;
     if (HAL_BSEC_OTP_Read(&hbsec, BSEC_HW_CONFIG_ID, &fuse) != HAL_OK) {
         fuse = 0;
-    } else if ((fuse & mask) != mask) {
+    } else if (MICROPY_HW_PROGRAM_HSLV_FUSES && (fuse & mask) != mask) {
         // Program the fuse, and read back the set value.
         if (HAL_BSEC_OTP_Program(&hbsec, BSEC_HW_CONFIG_ID, fuse | mask, HAL_BSEC_NORMAL_PROG) != HAL_OK) {
             fuse = 0;
