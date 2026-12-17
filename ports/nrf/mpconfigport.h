@@ -319,6 +319,11 @@
 #define MICROPY_PY_BLE_NUS                       (0)
 #endif
 
+// The name the NUS console advertises.
+#ifndef MICROPY_PY_BLUETOOTH_DEFAULT_GAP_NAME
+#define MICROPY_PY_BLUETOOTH_DEFAULT_GAP_NAME    "mpus"
+#endif
+
 // Whether to enable the REPL on a UART.
 #ifndef MICROPY_HW_ENABLE_UART_REPL
 // note: if both uart repl and cdc are enabled, uart hwfc can cause the cdc to lock up.
