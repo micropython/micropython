@@ -699,8 +699,11 @@ void ble_drv_attr_s_notify(uint16_t conn_handle, uint16_t handle, uint16_t len, 
     hvx_params.p_len  = &hvx_len;
     hvx_params.p_data = p_data;
 
+    // Let the scheduler run while waiting for room in the queue: a long
+    // print otherwise starves it, and anything a scheduled callback feeds,
+    // such as a watchdog
     while (m_tx_in_progress > MAX_TX_IN_PROGRESS) {
-        ;
+        MICROPY_EVENT_POLL_HOOK
     }
 
     // Count the notification before queueing it: its TX complete event can
