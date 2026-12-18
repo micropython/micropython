@@ -5,6 +5,7 @@
 
 import time
 import _thread
+import micropython
 
 try:
     import asyncio
@@ -15,6 +16,9 @@ except (ImportError, AttributeError):
     raise SystemExit
 
 
+# This function must always use the bytecode emitter so the VM can bounce the
+# GIL while it runs.
+@micropython.bytecode
 def spin(ms):
     t = time.ticks_ms()
     while time.ticks_diff(time.ticks_ms(), t) < ms:
