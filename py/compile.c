@@ -2470,6 +2470,10 @@ static void compile_trailer_paren_helper(compiler_t *comp, mp_parse_node_t pn_ar
                     compile_node(comp, pns_arg->nodes[1]);
                     n_keyword++;
                 } else {
+                    if (MP_PARSE_NODE_IS_STRUCT_KIND(pn_arglist, PN_arglist)) {
+                        compile_syntax_error(comp, (mp_parse_node_t)pns_arg, MP_ERROR_TEXT("generator expression must be parenthesized"));
+                        return;
+                    }
                     compile_comprehension(comp, pns_arg, SCOPE_GEN_EXPR);
                     n_positional++;
                 }
