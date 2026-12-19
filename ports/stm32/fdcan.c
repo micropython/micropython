@@ -70,11 +70,16 @@
 #define FDCAN_MESSAGE_RAM_SIZE  (2560 - 1)
 #endif // STM32H7 || STM32N6
 
-#if defined(STM32G4)
-// These HAL APIs are not implemented for STM32G4, so we implement them here...
+#if defined(STM32G0) || defined(STM32G4)
+// These HAL APIs are not implemented for STM32G0/G4, so we implement them here...
 static HAL_StatusTypeDef HAL_FDCAN_AddMessageToTxBuffer(FDCAN_HandleTypeDef *hfdcan, FDCAN_TxHeaderTypeDef *pTxHeader, uint8_t *pTxData, uint32_t BufferIndex);
 static HAL_StatusTypeDef HAL_FDCAN_EnableTxBufferRequest(FDCAN_HandleTypeDef *hfdcan, uint32_t BufferIndex);
-#endif // STM32G4
+#endif // STM32G0 || STM32G4
+
+#if defined(STM32G0)
+// Not provided by CMSIS for STM32G0, because Cortex-M0+ doesn't have the RBIT and CLZ instructions.
+#define POSITION_VAL(VAL) (__builtin_ctz(VAL))
+#endif
 
 // also defined in <PROC>_hal_fdcan.c, but not able to declare extern and reach the variable
 static const uint8_t DLCtoBytes[16] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64};
@@ -149,7 +154,7 @@ bool can_init(CAN_HandleTypeDef *can, int can_id, can_tx_mode_t tx_mode, uint32_
     init->StdFiltersNbr = CAN_HW_MAX_STD_FILTER;
     init->ExtFiltersNbr = CAN_HW_MAX_EXT_FILTER;
 
-    #if defined(STM32G4)
+    #if defined(STM32G0) || defined(STM32G4)
     init->ClockDivider = FDCAN_CLOCK_DIV1;
     init->TxFifoQueueMode = fifo_queue_mode;
     #elif defined(STM32H7) || defined(STM32N6)
@@ -290,6 +295,14 @@ void can_deinit(FDCAN_HandleTypeDef *can) {
     bool any_enabled = false;
     HAL_FDCAN_DeInit(can);
 
+    #if defined(STM32G0)
+    // The IRQs are shared with the other FDCAN instance and TIM16/TIM17, so must be left enabled.
+    // HAL_FDCAN_DeInit() has disabled the interrupt lines of this instance, and an instance that's
+    // in use always has line 0 enabled.
+    #if defined(MICROPY_HW_CAN2_TX)
+    any_enabled = ((can->Instance == FDCAN1) ? FDCAN2 : FDCAN1)->ILE & FDCAN_INTERRUPT_LINE0;
+    #endif
+    #else
     if (can->Instance == FDCAN1) {
         HAL_NVIC_DisableIRQ(FDCAN1_IT0_IRQn);
         HAL_NVIC_DisableIRQ(FDCAN1_IT1_IRQn);
@@ -303,6 +316,7 @@ void can_deinit(FDCAN_HandleTypeDef *can) {
         any_enabled = NVIC_GetEnableIRQ(FDCAN1_IT0_IRQn);
     #endif
     }
+    #endif
 
     if (!any_enabled) {
         // Only reset FDCAN block and disable clock if all FDCAN units are disabled
@@ -477,14 +491,14 @@ int can_receive(FDCAN_HandleTypeDef *can, can_rx_fifo_t fifo, FDCAN_RxHeaderType
     uint32_t index, *address;
     if (fifo == CAN_RX_FIFO0) {
         index = (*rxf & FDCAN_RXF0S_F0GI) >> FDCAN_RXF0S_F0GI_Pos;
-        #if defined(STM32G4)
+        #if defined(STM32G0) || defined(STM32G4)
         address = (uint32_t *)(can->msgRam.RxFIFO0SA + (index * (18U * 4U)));  // SRAMCAN_RF0_SIZE bytes, size not configurable
         #else
         address = (uint32_t *)(can->msgRam.RxFIFO0SA + (index * can->Init.RxFifo0ElmtSize * 4));
         #endif
     } else {
         index = (*rxf & FDCAN_RXF1S_F1GI) >> FDCAN_RXF1S_F1GI_Pos;
-        #if defined(STM32G4)
+        #if defined(STM32G0) || defined(STM32G4)
         address = (uint32_t *)(can->msgRam.RxFIFO1SA + (index * (18U * 4U)));  // SRAMCAN_RF1_SIZE bytes, size not configurable
         #else
         address = (uint32_t *)(can->msgRam.RxFIFO1SA + (index * can->Init.RxFifo1ElmtSize * 4));
@@ -638,6 +652,31 @@ static void can_irq_handler(uint can_id, CAN_TypeDef *instance, can_rx_fifo_t fi
     }
 }
 
+#if defined(STM32G0)
+
+// Called for interrupt line 0 (which includes RX FIFO0) and line 1 (RX FIFO1) of all FDCAN instances.
+void fdcan_shared_irq_handler(can_rx_fifo_t fifo) {
+    if (__HAL_RCC_FDCAN_IS_CLK_DISABLED()) {
+        // FDCAN is not in use, the interrupt is from the timer.
+        return;
+    }
+
+    // Skip any instance that doesn't have this interrupt line enabled, it's not in use.
+    uint32_t line = (fifo == CAN_RX_FIFO0) ? FDCAN_INTERRUPT_LINE0 : FDCAN_INTERRUPT_LINE1;
+    #if defined(MICROPY_HW_CAN1_TX)
+    if (FDCAN1->ILE & line) {
+        can_irq_handler(PYB_CAN_1, FDCAN1, fifo);
+    }
+    #endif
+    #if defined(MICROPY_HW_CAN2_TX)
+    if (FDCAN2->ILE & line) {
+        can_irq_handler(PYB_CAN_2, FDCAN2, fifo);
+    }
+    #endif
+}
+
+#else
+
 #if defined(MICROPY_HW_CAN1_TX)
 void FDCAN1_IT0_IRQHandler(void) {
     IRQ_ENTER(FDCAN1_IT0_IRQn);
@@ -666,8 +705,10 @@ void FDCAN2_IT1_IRQHandler(void) {
 }
 #endif
 
-#if defined(STM32G4)
-// These implementations are copied from stm32h7xx_hal_fdcan.c with modifications for different G4 registers & code formatting
+#endif // STM32G0
+
+#if defined(STM32G0) || defined(STM32G4)
+// These implementations are copied from stm32h7xx_hal_fdcan.c with modifications for different G0/G4 registers & code formatting
 
 // *FORMAT-OFF*
 // ^^^ Keep original STM HAL code style for easier comparison
@@ -700,7 +741,7 @@ static HAL_StatusTypeDef HAL_FDCAN_AddMessageToTxBuffer(FDCAN_HandleTypeDef *hfd
   if ((state == HAL_FDCAN_STATE_READY) || (state == HAL_FDCAN_STATE_BUSY))
   {
     /* Check that the selected buffer has an allocated area into the RAM */
-    if (POSITION_VAL(BufferIndex) >= CAN_TX_QUEUE_LEN) // Note: Modified for G4 here
+    if (POSITION_VAL(BufferIndex) >= CAN_TX_QUEUE_LEN) // Note: Modified for G0/G4 here
     {
       /* Update error code */
       hfdcan->ErrorCode |= HAL_FDCAN_ERROR_PARAM;
@@ -807,7 +848,7 @@ static void FDCAN_CopyMessageToRAM(FDCAN_HandleTypeDef *hfdcan, FDCAN_TxHeaderTy
   }
 }
 
-#endif // STM32G4
+#endif // STM32G0 || STM32G4
 
 // *FORMAT-ON*
 #endif // MICROPY_HW_ENABLE_CAN && MICROPY_HW_ENABLE_FDCAN
