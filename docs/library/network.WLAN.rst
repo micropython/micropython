@@ -46,6 +46,10 @@ Methods
     access-point with that MAC address (the *ssid* must also be specified
     in this case).
 
+    On devices that support multiple bands (eg. 2.4GHz and 5GHz) an additional
+    ``band_mode`` keyword argument can be passed to indicate which bands to use.
+    This is currently available only on ESP32.
+
 .. method:: WLAN.disconnect()
 
     Disconnect from the currently connected wireless network.
@@ -417,30 +421,6 @@ As a last resort, you may decide to deactivate CONFIG_MBEDTLS_HAVE_TIME_DATE
 in ``sdkconfig``. This disables all TLS certificate time checks, so make sure
 you understand the implications.
 
-5 GHz WiFi band_mode (ESP32 only)
----------------------------------
-
-The WPA Enterprise feature for ESP32 also supports explicitly setting the
-5 GHz WiFi ``band_mode``. To use this feature, see
-:ref:`esp32_wpa_enterprise_mode`.
-
-Additional parameters:
-
-    * band_mode -- set WiFi band mode (integer, one of
-      ``network.WLAN.MODE_2G_ONLY``, ``network.WLAN.MODE_5G_ONLY``,
-      ``network.WLAN.MODE_AUTO`` (default))
-
-Example::
-
-    import network
-
-    wlan = network.WLAN(network.WLAN.IF_STA)
-    wlan.active(True)
-    wlan.config(...)
-    wlan.connect("SSID", "dummy password", eap_method=wlan.EAP_PWD,
-                 min_sec=wlan.SEC_WPA3_ENT, username=username, password=password,
-                 band_mode=wlan.MODE_5G_ONLY)
-
 Constants
 ---------
 
@@ -483,6 +463,13 @@ network interface parameter:
 
       Long range mode is not supported on ESP32-C2.
 
+If the WiFi adapter operates in both 2.4GHz and 5GHz bands, and each requires a
+different protocol, the parameter to ``WLAN.config(protocol=...)`` becomes a
+tuple of two ``PROTOCOL_...`` values.  The values are for 2.4GHz and 5GHz bands,
+respectively. The same applies to ``WLAN.config("protocol")``, if the band
+values differ then a tuple will be returned, otherwise a single value will be
+returned.
+
 .. data:: WLAN.BANDWIDTH_20
         WLAN.BANDWIDTH_40
         WLAN.BANDWIDTH_80
@@ -500,8 +487,35 @@ network interface parameter:
       * ``BANDWIDTH_80_80``: specifies a multi-antenna 80MHz + 80MHz wide WiFi channel
         setup when in AP mode, may not be available on all ESP32 models.
 
-      When in STA mode, bandwidth can only be changed when the adapter is not connected to a
-      network.  In AP mode it can be changed at any time.
+      When in STA mode, bandwidth can only be changed when the adapter is not
+      connected to a network.  In AP mode it can be changed at any time.
+
+      If the WiFi adapter operates in both 2.4GHz and 5GHz bands, and each
+      requires a different bandwidth, the parameter to
+      ``WLAN.config(bandwidth=...)`` becomes a tuple of two ``BANDWIDTH_...``
+      values.  The values are for 2.4GHz and 5GHz bands, respectively. The same
+      applies to ``WLAN.config("bandwidth")``, if the band values differ then a
+      tuple will be returned, otherwise a single value will be returned.
+
+.. data:: WLAN.BAND_MODE_2GHZ
+        WLAN.BAND_MODE_5GHZ
+        WLAN.BAND_MODE_AUTO
+
+      Allowed values for the ``WLAN.config(band_mode=...)`` network interface
+      parameter for boards that support multi-band WiFi:
+
+      * ``BAND_MODE_2GHZ``: specifies a 2.4GHz-only WiFi interface
+      * ``BAND_MODE_5GHZ``: specifies a 5GHz-only WiFi interface
+      * ``BAND_MODE_AUTO``: specifies a mixed 2.4GHz and 5GHz WiFi interface.
+
+      If the target board supports multi-band WiFi and it is enabled to do so,
+      the default is to run the interface on both frequencies.  If the band mode
+      is not changed at runtime and no configuration differences are required
+      for 2.4GHz and 5GHz modes, code does not require modifications and will
+      behave as expected.
+
+      However, if that is not the case, the semantics for the ``bandwidth`` and
+      ``protocol`` parameters change.  Read more in the respective sections.
 
 .. _ESP-IDF Wi-Fi Protocols: https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/wifi.html#wi-fi-protocol-mode
 .. _Espressif proprietary "long-range" mode:
