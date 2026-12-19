@@ -80,6 +80,7 @@
 #include "extint.h"
 #include "timer.h"
 #include "uart.h"
+#include "can.h"
 #include "storage.h"
 #include "dma.h"
 
@@ -854,12 +855,18 @@ void TIM15_IRQHandler(void) {
 void TIM16_FDCAN_IT0_IRQHandler(void) {
     IRQ_ENTER(TIM16_FDCAN_IT0_IRQn);
     timer_irq_handler(16);
+    #if MICROPY_HW_ENABLE_FDCAN
+    fdcan_shared_irq_handler(CAN_RX_FIFO0);
+    #endif
     IRQ_EXIT(TIM16_FDCAN_IT0_IRQn);
 }
 
 void TIM17_FDCAN_IT1_IRQHandler(void) {
     IRQ_ENTER(TIM17_FDCAN_IT1_IRQn);
     timer_irq_handler(17);
+    #if MICROPY_HW_ENABLE_FDCAN
+    fdcan_shared_irq_handler(CAN_RX_FIFO1);
+    #endif
     IRQ_EXIT(TIM17_FDCAN_IT1_IRQn);
 }
 #endif
