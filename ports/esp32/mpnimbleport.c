@@ -37,6 +37,13 @@
 
 #include "extmod/nimble/modbluetooth_nimble.h"
 
+#if CONFIG_ESP_HOSTED_ENABLED
+#include "esp_log.h"
+#include "esp_hosted.h"
+
+static const char *TAG = "nimble";
+#endif
+
 static void ble_host_task(void *param) {
     DEBUG_printf("ble_host_task\n");
     nimble_port_run(); // This function will return only when nimble_port_stop() is executed.
@@ -46,11 +53,33 @@ static void ble_host_task(void *param) {
 void mp_bluetooth_nimble_port_hci_init(void) {
     // On ESP-IDF the standard nimble_port_init() function calls
     // esp_nimble_init() which initialises the HCI
+
+    #if CONFIG_ESP_HOSTED_ENABLED
+    // The BT controller runs on the ESP-Hosted co-processor. Since ESP-Hosted
+    // v2.5.2 it is disabled by default and has to be enabled by the host
+    // before the BT host stack is initialised.
+    esp_hosted_connect_to_slave();
+    esp_err_t err = esp_hosted_bt_controller_init();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "esp_hosted_bt_controller_init failed: %d", err);
+    }
+    err = esp_hosted_bt_controller_enable();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "esp_hosted_bt_controller_enable failed: %d", err);
+    }
+    #endif
 }
 
 void mp_bluetooth_nimble_port_hci_deinit(void) {
     // As above, this is handled by ESP-IDF nimble_port_deinit()
     // (called below)
+
+    #if CONFIG_ESP_HOSTED_ENABLED
+    // Disable the BT controller on the ESP-Hosted co-processor, but keep its
+    // memory so that it can be enabled again.
+    esp_hosted_bt_controller_disable();
+    esp_hosted_bt_controller_deinit(false);
+    #endif
 }
 
 void mp_bluetooth_nimble_port_start(void) {
