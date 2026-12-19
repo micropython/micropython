@@ -62,6 +62,8 @@ static mp_thread_mutex_t thread_mutex;
 static mp_thread_t thread_entry0;
 static mp_thread_t *thread = NULL; // root pointer, handled by mp_thread_gc_others
 
+static __thread mp_state_thread_t *mp_thread_state __attribute__((tls_model("local-exec")));
+
 void mp_thread_init(void *stack, uint32_t stack_len) {
     mp_thread_set_state(&mp_state_ctx.thread);
     // create the first entry in the linked list of all threads
@@ -95,11 +97,11 @@ void mp_thread_gc_others(void) {
 }
 
 mp_state_thread_t *mp_thread_get_state(void) {
-    return pvTaskGetThreadLocalStoragePointer(NULL, 1);
+    return mp_thread_state;
 }
 
 void mp_thread_set_state(mp_state_thread_t *state) {
-    vTaskSetThreadLocalStoragePointer(NULL, 1, state);
+    mp_thread_state = state;
 }
 
 mp_uint_t mp_thread_get_id(void) {
