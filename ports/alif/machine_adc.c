@@ -36,6 +36,12 @@
 #define ADC_CHANNEL_TEMP_SENSOR (6)
 #define ADC_CHANNEL_INT_VREF (7)
 
+#define ADC_PCLK_MHZ (160)
+#define ADC_CLOCK_DIV (4)
+// According to the RM, chapter 18.1.4.2, the lowest sample time
+// must be 1.5 periods of the divided PCLK clock.
+#define ADC_MIN_SAMPLETIME_UNITS  ((ADC_CLOCK_DIV * 3) / 2)
+
 static const uint8_t adc_instance_table[4] = {
     ADC_INSTANCE_ADC12_0,
     ADC_INSTANCE_ADC12_1,
@@ -83,7 +89,7 @@ static void adc_init(uint8_t adc_periph) {
         adc_set_sample_width(regs, 32);
     }
 
-    adc_set_clk_div(regs, 4);
+    adc_set_clk_div(regs, ADC_CLOCK_DIV);
     adc_set_avg_sample(regs, 32);
     adc_set_n_shift_bit(regs, 1, 1);
     adc_set_single_ch_scan_mode(regs, conv_info);
@@ -97,7 +103,7 @@ static void adc_init(uint8_t adc_periph) {
     adc_nvic_config(ADC122_DONE1_IRQ_IRQn);
 }
 
-static uint16_t adc_config_and_read_u16(unsigned int adc_periph, uint32_t channel) {
+static uint16_t adc_config_and_read_u16(unsigned int adc_periph, uint32_t channel, uint32_t sampletime_units) {
     ADC_Type *adc_regs = adc_regs_table[adc_periph];
     conv_info_t *conv_info = &adc_conv_info_table[adc_periph];
 
@@ -105,6 +111,7 @@ static uint16_t adc_config_and_read_u16(unsigned int adc_periph, uint32_t channe
     conv_info->mode = ADC_CONV_MODE_SINGLE_SHOT;
 
     // Select channel and start conversion.
+    adc_set_avg_sample(adc_regs, sampletime_units);
     adc_init_channel_select(adc_regs, channel);
     adc_set_single_ch_scan_mode(adc_regs, conv_info);
     adc_enable_single_shot_conv(adc_regs);
@@ -166,19 +173,28 @@ typedef struct _machine_adc_obj_t {
     mp_obj_base_t base;
     uint8_t adc_periph;
     uint8_t adc_channel;
+    uint8_t adc_sampletime_units;
+    uint32_t adc_sample_ns;
 } machine_adc_obj_t;
 
 static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
     machine_adc_obj_t *self = MP_OBJ_TO_PTR(self_in);
-    mp_printf(print, "<ADC12%u channel=%u>", self->adc_periph, self->adc_channel);
+    mp_printf(print, "<ADC12%u channel=%u sample_ns=%u>", self->adc_periph, self->adc_channel, self->adc_sample_ns);
 }
 
 // ADC(id)
 static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
-    // Check number of arguments
-    mp_arg_check_num(n_args, n_kw, 1, 1, false);
+    enum { ARG_pin, ARG_sample_ns};
+    static const mp_arg_t allowed_args[] = {
+        { MP_QSTR_pin,       MP_ARG_REQUIRED | MP_ARG_OBJ },
+        { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 200} },
+    };
 
-    mp_obj_t source = all_args[0];
+    // Parse the arguments.
+    mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
+    mp_arg_parse_all_kw_array(n_args, n_kw, all_args, MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+
+    mp_obj_t source = args[ARG_pin].u_obj;
 
     uint8_t adc_periph;
     uint8_t adc_channel;
@@ -216,10 +232,21 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
     o->adc_periph = adc_periph;
     o->adc_channel = adc_channel;
 
+    int32_t sample_ns = args[ARG_sample_ns].u_int;
+    int32_t sampletime_units = (sample_ns * ADC_PCLK_MHZ) / 1000;
+    if (sampletime_units < ADC_MIN_SAMPLETIME_UNITS) {
+        sampletime_units = ADC_MIN_SAMPLETIME_UNITS;
+    }
+    if (sampletime_units > ADC_SAMPLE_WIDTH_MAX_VALUE) {
+        sampletime_units = ADC_SAMPLE_WIDTH_MAX_VALUE;
+    }
+    o->adc_sampletime_units = (uint8_t)sampletime_units;
+    o->adc_sample_ns = (o->adc_sampletime_units * 1000) / ADC_PCLK_MHZ;
+
     return MP_OBJ_FROM_PTR(o);
 }
 
 // read_u16()
 static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
-    return adc_config_and_read_u16(self->adc_periph, self->adc_channel);
+    return adc_config_and_read_u16(self->adc_periph, self->adc_channel, self->adc_sampletime_units);
 }
