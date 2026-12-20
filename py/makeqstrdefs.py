@@ -117,6 +117,70 @@ def preprocess():
                 out_file.write(output)
 
 
+def _split_lines(data):
+    """Split on newline only, like sed, preserving delimiters."""
+    parts = data.split(b"\n")
+    lines = [part + b"\n" for part in parts[:-1]]
+    if parts[-1]:
+        lines.append(parts[-1])
+    return lines
+
+
+def preprocess_qstrdefs(compiler, cflags, sources, output):
+    """Preprocess the collected Q() definitions without a shell pipeline.
+
+    This mirrors the previous `cat | sed | cc -E | sed` pipeline using only
+    Python and a direct compiler invocation, so it works with native Windows
+    build tools (cmd.exe) as well as POSIX shells.
+    """
+    parts = []
+    for fname in sources:
+        try:
+            with open(fname, "rb") as f:
+                parts.append(f.read())
+        except OSError as er:
+            raise PreprocessorError(str(er))
+
+    quoted = []
+    for line in _split_lines(b"".join(parts)):
+        if line.endswith(b"\n"):
+            ending = b"\n"
+            content = line[:-1]
+        else:
+            ending = b""
+            content = line
+        content = re.sub(rb"^Q\(.*\)", lambda m: b'"' + m.group(0) + b'"', content)
+        quoted.append(content + ending)
+
+    cmd = [compiler, "-E"] + list(cflags) + ["-"]
+    try:
+        proc = subprocess.run(cmd, input=b"".join(quoted), stdout=subprocess.PIPE, check=False)
+    except OSError as er:
+        raise PreprocessorError(str(er))
+    if proc.returncode:
+        raise PreprocessorError("command failed: " + " ".join(cmd))
+
+    unquoted = []
+    for line in _split_lines(proc.stdout):
+        if line.endswith(b"\n"):
+            ending = b"\n"
+            content = line[:-1]
+        else:
+            ending = b""
+            content = line
+        content = re.sub(rb'^"(Q\(.*\))"', rb"\1", content)
+        unquoted.append(content + ending)
+
+    outdir = os.path.dirname(output)
+    try:
+        if outdir:
+            os.makedirs(outdir, exist_ok=True)
+        with open(output, "wb") as f:
+            f.write(b"".join(unquoted))
+    except OSError as er:
+        raise PreprocessorError(str(er))
+
+
 def write_out(fname, output):
     if output:
         for m, r in [("/", "__"), ("\\", "__"), (":", "@"), ("..", "@@")]:
@@ -203,6 +267,39 @@ def cat_together():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "preprocess":
+        usage = (
+            "usage: %s preprocess <compiler> output <file> cflags <flags...> sources <files...>"
+            % sys.argv[0]
+        )
+        if len(sys.argv) < 3:
+            print(usage)
+            sys.exit(2)
+        named_args = {s: [] for s in ["output", "cflags", "sources"]}
+        current_tok = None
+        for arg in sys.argv[3:]:
+            if arg in named_args:
+                current_tok = arg
+            elif current_tok is not None:
+                named_args[current_tok].append(arg)
+            else:
+                print(usage)
+                sys.exit(2)
+        if len(named_args["output"]) != 1 or not named_args["sources"]:
+            print(usage)
+            sys.exit(2)
+        try:
+            preprocess_qstrdefs(
+                sys.argv[2],
+                named_args["cflags"],
+                named_args["sources"],
+                named_args["output"][0],
+            )
+        except PreprocessorError as er:
+            print(er)
+            sys.exit(1)
+        sys.exit(0)
+
     if len(sys.argv) < 6:
         print("usage: %s command mode input_filename output_dir output_file" % sys.argv[0])
         sys.exit(2)
