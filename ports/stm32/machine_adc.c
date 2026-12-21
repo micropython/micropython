@@ -228,7 +228,9 @@ static void adc_wait_eoc(ADC_TypeDef *adc, int32_t timeout_ms) {
 }
 
 #if defined(STM32H7)
-static const uint8_t adc_cr_to_bits_table[] = {16, 14, 12, 10, 8, 8, 8, 8};
+// 8 Bit resolution configured for the Y revision of the STM32H743 device.
+// Index 5-7 apply to a STM32H743 V revision
+static const uint8_t adc_cr_to_bits_table[] = {16, 14, 12, 10, 8, 14, 12, 8};
 #elif defined(STM32U5)
 static const uint8_t adc_cr_to_bits_table[] = {14, 12, 10, 8};
 #else
@@ -347,12 +349,16 @@ void adc_config(ADC_TypeDef *adc, uint32_t bits) {
     }
     #endif
 
-    // Find resolution, defaulting to last element in table
-    uint32_t res;
-    for (res = 0; res <= MP_ARRAY_SIZE(adc_cr_to_bits_table); ++res) {
-        if (adc_cr_to_bits_table[res] == bits) {
+    // Find resolution, raising an error for invalid values
+    uint32_t res = 0xff;
+    for (int i = 0; i < MP_ARRAY_SIZE(adc_cr_to_bits_table); ++i) {
+        if (adc_cr_to_bits_table[i] == bits) {
+            res = i;
             break;
         }
+    }
+    if (res == 0xff) {
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid resolution"));
     }
 
     #if defined(STM32F0) || defined(STM32L0) || defined(STM32WL)
@@ -672,15 +678,17 @@ static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_p
         adc_id = 3;
     }
     #endif
-    mp_printf(print, "<ADC%u channel=%u, sample_ns=%u>", adc_id, self->channel, self->sample_ns);
+    mp_printf(print, "<ADC%u channel=%u, sample_ns=%u, bits=%u>",
+        adc_id, self->channel, self->sample_ns, adc_get_bits(self->adc));
 }
 
 // ADC(id)
 static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
-    enum { ARG_pin, ARG_sample_ns};
+    enum { ARG_pin, ARG_sample_ns, ARG_bits};
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_pin,        MP_ARG_REQUIRED | MP_ARG_OBJ },
-        { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = -1} },
+        { MP_QSTR_sample_ns,  MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = -1} },
+        { MP_QSTR_bits,       MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 12} },
     };
 
     static uint16_t adc_sampletime_list[] = ADC_SAMPLETIME_LIST;
@@ -744,7 +752,9 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
         mp_hal_pin_config(pin, MP_HAL_PIN_MODE_ADC, MP_HAL_PIN_PULL_NONE, 0);
     }
 
-    adc_config(adc, 12);
+    int32_t bits = args[ARG_bits].u_int;
+
+    adc_config(adc, bits);
 
     machine_adc_obj_t *o = mp_obj_malloc(machine_adc_obj_t, &machine_adc_type);
     o->adc = adc;
