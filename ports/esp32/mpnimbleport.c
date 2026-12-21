@@ -50,7 +50,7 @@ static void ble_host_task(void *param) {
     nimble_port_freertos_deinit();
 }
 
-void mp_bluetooth_nimble_port_hci_init(void) {
+int mp_bluetooth_nimble_port_hci_init(void) {
     // On ESP-IDF the standard nimble_port_init() function calls
     // esp_nimble_init() which initialises the HCI
 
@@ -58,16 +58,24 @@ void mp_bluetooth_nimble_port_hci_init(void) {
     // The BT controller runs on the ESP-Hosted co-processor. Since ESP-Hosted
     // v2.5.2 it is disabled by default and has to be enabled by the host
     // before the BT host stack is initialised.
-    esp_hosted_connect_to_slave();
+    int ret = esp_hosted_connect_to_slave();
+    if (ret != 0) {
+        ESP_LOGE(TAG, "esp_hosted_connect_to_slave failed: %d", ret);
+        return MP_EIO;
+    }
     esp_err_t err = esp_hosted_bt_controller_init();
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "esp_hosted_bt_controller_init failed: %d", err);
+        ESP_LOGE(TAG, "esp_hosted_bt_controller_init failed: %d", err);
+        return MP_EIO;
     }
     err = esp_hosted_bt_controller_enable();
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "esp_hosted_bt_controller_enable failed: %d", err);
+        ESP_LOGE(TAG, "esp_hosted_bt_controller_enable failed: %d", err);
+        return MP_EIO;
     }
     #endif
+
+    return 0;
 }
 
 void mp_bluetooth_nimble_port_hci_deinit(void) {
