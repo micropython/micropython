@@ -278,16 +278,17 @@ __attribute__((interrupt("machine"), weak)) void mtvec_exception(void) {
 #pragma GCC pop_options
 
 void set_interrupt_table(void) {
+    unsigned long tmp;
     __asm volatile (
-        "csrrci s0, mstatus, 8 \n" // S0 = MSTATUS & ~MIE
-        "csrw   mstatus, s0    \n" // Global machine interrupts are disabled
+        "csrrci %0, mstatus, 8 \n" // tmp = MSTATUS & ~MIE
+        "csrw   mstatus, %0    \n" // Global machine interrupts are disabled
         "csrw   mie, zero      \n" // Disable machine interrupts
         "csrw   mip, zero      \n" // Clear pending machine interrupts
-        "addi   s0, %0, 1      \n" // Vectored machine interrupts enabled
-        "csrw   mtvec, s0      \n" // Set new machine vector table
-        "csrrsi s0, mstatus, 8 \n" // S0 = MSTATUS | MIE
-        "csrw   mstatus, s0    \n" // Global machine interrupts are enabled
-        :
+        "addi   %0, %1, 1      \n" // Vectored machine interrupts enabled
+        "csrw   mtvec, %0      \n" // Set new machine vector table
+        "csrrsi %0, mstatus, 8 \n" // tmp = MSTATUS | MIE
+        "csrw   mstatus, %0    \n" // Global machine interrupts are enabled
+        : "=&r" (tmp)
         : "r" (mtvec_table)
         : "memory"
         );
