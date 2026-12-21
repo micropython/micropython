@@ -226,14 +226,13 @@ static mp_obj_t str_subscr(mp_obj_t self_in, mp_obj_t index, mp_obj_t value) {
         }
         #endif
         const byte *s = str_index_to_ptr(type, self_data, self_len, index, false);
-        int len = 1;
-        if (UTF8_IS_NONASCII(*s)) {
-            // Count the number of 1 bits (after the first)
-            for (char mask = 0x40; *s & mask; mask >>= 1) {
-                ++len;
-            }
+        // The character is the lead byte plus any continuation bytes, as in
+        // utf8_next_char(). This stops at the null-terminating byte of the str.
+        const byte *e = s + 1;
+        while (UTF8_IS_CONT(*e)) {
+            ++e;
         }
-        return mp_obj_new_str_via_qstr((const char *)s, len); // This will create a one-character string
+        return mp_obj_new_str_via_qstr((const char *)s, e - s); // This will create a one-character string
     } else {
         return MP_OBJ_NULL; // op not supported
     }
