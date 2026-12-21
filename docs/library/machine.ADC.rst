@@ -32,9 +32,11 @@ Constructors
    various aspects of the ADC.  If not given, these settings will take
    previous or default values.  The settings are:
 
-     - *sample_ns* is the sampling time in nanoseconds.
+     - *sample_ns* is the sampling time in nanoseconds. The range varies
+       between ports and MCUs. Availability: **Alif, MIMXRT, NRF, SAMD, STM32**
 
      - *atten* specifies the input attenuation.
+       Availability: **ESP32**
 
 Methods
 -------
