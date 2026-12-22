@@ -724,6 +724,11 @@ void mp_usbd_ll_init(void);
 #define MICROPY_HW_SPIFLASH_ENABLE_CACHE (0)
 #endif
 
+// Whether to enable external 16-bit PSRAM on XSPI.
+#ifndef MICROPY_HW_XSPI_PSRAM
+#define MICROPY_HW_XSPI_PSRAM (0)
+#endif
+
 // Enable the storage sub-system if a block device is defined
 #if defined(MICROPY_HW_BDEV_IOCTL)
 #define MICROPY_HW_ENABLE_STORAGE (1)
@@ -750,7 +755,7 @@ void mp_usbd_ll_init(void);
 // Enable CAN if there are any peripherals defined
 #if defined(MICROPY_HW_CAN1_TX) || defined(MICROPY_HW_CAN2_TX) || defined(MICROPY_HW_CAN3_TX)
 #define MICROPY_HW_ENABLE_CAN (1)
-#if defined(STM32G0) || defined(STM32G4) || defined(STM32H7) || defined(STM32N6)
+#if defined(STM32G0) || defined(STM32G4) || defined(STM32H5) || defined(STM32H7) || defined(STM32N6)
 #define MICROPY_HW_ENABLE_FDCAN (1) // define for MCUs with FDCAN
 #endif
 #else

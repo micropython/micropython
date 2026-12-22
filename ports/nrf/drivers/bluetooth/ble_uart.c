@@ -89,7 +89,8 @@ ringBuffer_typedef(uint8_t, ringbuffer_t);
 
 static ringbuffer_t   m_rx_ring_buffer;
 static ringbuffer_t * mp_rx_ring_buffer = &m_rx_ring_buffer;
-static uint8_t        m_rx_ring_buffer_data[128];
+// One slot more than it holds: ringbuffer.h keeps one free.
+static uint8_t        m_rx_ring_buffer_data[MICROPY_HW_NUS_RX_BUFFER_SIZE + 1];
 
 static ubluepy_advertise_data_t m_adv_data_uart_service;
 
@@ -237,7 +238,10 @@ void ble_uart_init0(void) {
 
     ble_uart_peripheral.conn_handle = 0xFFFF;
 
-    static char device_name[] = "mpus";
+    // The name shares the advertisement with the flags (3 bytes) and the
+    // 128-bit service UUID (18 bytes), which leaves 8 bytes for it.
+    MP_STATIC_ASSERT(sizeof(MICROPY_PY_BLUETOOTH_DEFAULT_GAP_NAME) - 1 <= 8);
+    static char device_name[] = MICROPY_PY_BLUETOOTH_DEFAULT_GAP_NAME;
 
     // Not on the heap: nothing there would keep the list alive, while it is
     // used again to advertise after each disconnect.
@@ -264,7 +268,7 @@ void ble_uart_init0(void) {
     m_cccd_enabled = false;
 
     // initialize ring buffer
-    m_rx_ring_buffer.size = sizeof(m_rx_ring_buffer_data) + 1;
+    m_rx_ring_buffer.size = sizeof(m_rx_ring_buffer_data);
     m_rx_ring_buffer.start = 0;
     m_rx_ring_buffer.end = 0;
     m_rx_ring_buffer.elems = m_rx_ring_buffer_data;

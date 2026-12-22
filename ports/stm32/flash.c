@@ -185,6 +185,23 @@ static uint32_t get_page(uint32_t addr) {
 
 #elif (defined(STM32L4) && defined(SYSCFG_MEMRMP_FB_MODE)) || defined(STM32H5) || defined(STM32H7)
 
+#if defined(STM32H742xx) || defined(STM32H743xx) || defined(STM32H753xx) \
+    || defined(STM32H745xx) || defined(STM32H745xG) || defined(STM32H747xx) || defined(STM32H747xG) \
+    || defined(STM32H755xx) || defined(STM32H757xx) \
+    || defined(STM32H7A3xx) || defined(STM32H7A3xxQ) || defined(STM32H7B3xx) || defined(STM32H7B3xxQ)
+// On these devices (RM0433, RM0399, RM0455) bank 2 always starts at 0x08100000, also
+// on 1 MB parts (e.g. STM32H743xG, STM32H7A3xG) where the two 512 KB banks are not
+// contiguous. FLASH_BANK_SIZE is derived from the actual flash size and must not be
+// used to locate bank 2 there.
+#if !defined(FLASH_BANK2_BASE)
+#error "FLASH_BANK2_BASE must be defined for this MCU"
+#endif
+#define FLASH_BANK2_START_ADDR (FLASH_BANK2_BASE)
+#else
+// Devices where bank 2 directly follows bank 1.
+#define FLASH_BANK2_START_ADDR (FLASH_LAYOUT_START_ADDR + FLASH_BANK_SIZE)
+#endif
+
 // get the bank of a given flash address
 static uint32_t get_bank(uint32_t addr) {
     #if defined(STM32H5) || defined(STM32H7)
@@ -193,14 +210,14 @@ static uint32_t get_bank(uint32_t addr) {
     if (READ_BIT(SYSCFG->MEMRMP, SYSCFG_MEMRMP_FB_MODE) == 0) {
         #endif
         // no bank swap
-        if (addr < (FLASH_LAYOUT_START_ADDR + FLASH_BANK_SIZE)) {
+        if (addr < FLASH_BANK2_START_ADDR) {
             return FLASH_BANK_1;
         } else {
             return FLASH_BANK_2;
         }
     } else {
         // bank swap
-        if (addr < (FLASH_LAYOUT_START_ADDR + FLASH_BANK_SIZE)) {
+        if (addr < FLASH_BANK2_START_ADDR) {
             return FLASH_BANK_2;
         } else {
             return FLASH_BANK_1;
@@ -210,12 +227,12 @@ static uint32_t get_bank(uint32_t addr) {
 
 // get the page of a given flash address
 static uint32_t get_page(uint32_t addr) {
-    if (addr < (FLASH_LAYOUT_START_ADDR + FLASH_BANK_SIZE)) {
+    if (addr < FLASH_BANK2_START_ADDR) {
         // bank 1
         return (addr - FLASH_LAYOUT_START_ADDR) / FLASH_LAYOUT_SECTOR_SIZE;
     } else {
         // bank 2
-        return (addr - (FLASH_LAYOUT_START_ADDR + FLASH_BANK_SIZE)) / FLASH_LAYOUT_SECTOR_SIZE;
+        return (addr - FLASH_BANK2_START_ADDR) / FLASH_LAYOUT_SECTOR_SIZE;
     }
 }
 
