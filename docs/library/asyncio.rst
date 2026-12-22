@@ -176,14 +176,21 @@ implementation.
     of them should be propagated. Thus an `ExceptionGroup` exception
     collects them and is raised instead.
 
-    .. note:: In CPython ExceptionGroup is a built-in exception, but in
+    .. admonition:: Difference to CPython
+       :class: attention
+
+       In CPython ``ExceptionGroup`` is a built-in exception, but in
        MicroPython it is part of the asyncio module.
-        
+
        MicroPython does not support CPython 3.11's ``except*`` syntax for
        handling exception groups automatically.
 
        For this reason, MicroPython does not wraps singular exceptions in
        ``ExceptionGroup`` instances (CPython does).
+
+       CPython supports multiple inheritance, so ``ExceptionGroup`` inherits
+       from both `Exception` and `BaseExceptionGroup`. In MicroPython,
+       ``ExceptionGroup`` only inherits from `Exception`
 
 .. method:: ExceptionGroup.split(typ)
 
@@ -200,6 +207,11 @@ implementation.
     Like `ExceptionGroup`, but used if one of the sub-exceptions is not a
     subclass of `Exception`.
 
+    .. admonition:: Difference to CPython
+       :class: attention
+
+       In CPython ``BaseExceptionGroup`` is a built-in exception, but in
+       MicroPython it is part of the asyncio module.
 
 class Event
 -----------
