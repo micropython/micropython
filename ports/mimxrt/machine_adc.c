@@ -53,7 +53,7 @@ typedef struct _machine_adc_obj_t {
     ADC_Type *adc;
     uint8_t channel;
     uint8_t channel_group;
-    uint16_t resolution;
+    uint8_t bits;
     uint32_t sample_ns;
     uint32_t adc_cfg_reg;
 } machine_adc_obj_t;
@@ -73,23 +73,24 @@ static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_p
                 #if defined(MIMXRT117x_SERIES)
                 ", channel_input=%u"
                 #endif
-                ", sample_ns=%u)",
+                ", sample_ns=%u, bits=%u)",
                 i,
                 self->channel
                 #if defined(MIMXRT117x_SERIES)
                 , self->channel_group
                 #endif
-                , self->sample_ns);
+                , self->sample_ns, self->bits);
             break;
         }
     }
 }
 
 static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
-    enum { ARG_pin, ARG_sample_ns};
+    enum { ARG_pin, ARG_sample_ns, ARG_bits};
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_pin,       MP_ARG_REQUIRED | MP_ARG_OBJ },
         { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 600} },
+        { MP_QSTR_bits,      MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 12} },
     };
 
     // Parse the arguments.
@@ -113,7 +114,6 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
     self->adc = adc_instance;
     self->channel = (uint8_t)channel;
     self->channel_group = channel_group;
-    self->resolution = 4096;  // NOTE: currently only 12bit resolution supported
 
     // get sample_ns
     self->sample_ns = args[ARG_sample_ns].u_int;
@@ -157,6 +157,18 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
         self->adc_cfg_reg = (n << ADC_CFG_ADSTS_SHIFT) | ADC_CFG_ADLSMP_MASK;
         self->sample_ns = (n + 3) * 4 * ns_per_clock;
     }
+    #endif
+    // get bits
+    self->bits = args[ARG_bits].u_int;
+    #if defined(MIMXRT117x_SERIES)
+    if (self->bits != 12) {
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid bits"));
+    }
+    #else
+    if (self->bits != 12 && self->bits != 10 && self->bits != 8) {
+        mp_raise_ValueError(MP_ERROR_TEXT("invalid bits"));
+    }
+    self->adc_cfg_reg |= ADC_CFG_MODE((self->bits - 8) / 2); // map 8, 10, 12 to 0, 1, 2
     #endif
 
     return MP_OBJ_FROM_PTR(self);
@@ -207,7 +219,7 @@ void machine_adc_init(void) {
 
 static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
     // Set the sample time
-    self->adc->CFG = (self->adc->CFG & ~(ADC_CFG_ADLSMP_MASK | ADC_CFG_ADSTS_MASK)) |
+    self->adc->CFG = (self->adc->CFG & ~(ADC_CFG_ADLSMP_MASK | ADC_CFG_ADSTS_MASK | ADC_CFG_MODE_MASK)) |
         self->adc_cfg_reg;
     // Initiate conversion
     adc_channel_config_t channel_config = {
@@ -223,7 +235,7 @@ static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
 
     // Measure input voltage
     uint32_t value = ADC_GetChannelConversionValue(self->adc, (uint32_t)self->channel_group);
-    return value * 65535 / self->resolution;
+    return value << (16 - self->bits) | value >> (2 * self->bits - 16);
 }
 
 void machine_adc_init(void) {
