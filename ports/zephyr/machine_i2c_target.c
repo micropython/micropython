@@ -28,8 +28,20 @@
 // extmod/machine_i2c_target.c via MICROPY_PY_MACHINE_I2C_TARGET_INCLUDEFILE.
 
 #include <zephyr/drivers/i2c.h>
+#include <zephyr/version.h>
 
 #include "zephyr_device.h"
+
+#if DT_HAS_COMPAT_STATUS_OKAY(snps_designware_i2c)
+#define I2C_TARGET_HAS_DW (1)
+
+// Since Zephyr 4.3 the DesignWare driver no longer signals the end of a read (RX_DONE).
+#if KERNEL_VERSION_NUMBER >= ZEPHYR_VERSION(4, 3, 0)
+#define I2C_TARGET_DW_NO_RX_DONE (1)
+#endif
+
+#define I2C_TARGET_DW_REG_INTR_MASK (0x30)
+#endif
 
 typedef struct _machine_i2c_target_obj_t {
     mp_obj_base_t base;
@@ -42,6 +54,30 @@ typedef struct _machine_i2c_target_obj_t {
 static machine_i2c_target_obj_t machine_i2c_target_obj[] = {
     {.base = {&machine_i2c_target_type}, .dev = NULL},
 };
+
+#if I2C_TARGET_HAS_DW
+
+typedef struct _i2c_target_dw_t {
+    const struct device *dev;
+    mem_addr_t base;
+} i2c_target_dw_t;
+
+#define I2C_TARGET_DW_ENTRY(node) { DEVICE_DT_GET(node), DT_REG_ADDR(node) },
+
+static const i2c_target_dw_t i2c_target_dw[] = {
+    DT_FOREACH_STATUS_OKAY(snps_designware_i2c, I2C_TARGET_DW_ENTRY)
+};
+
+static const i2c_target_dw_t *i2c_target_dw_find(const struct device *dev) {
+    for (size_t i = 0; i < MP_ARRAY_SIZE(i2c_target_dw); ++i) {
+        if (i2c_target_dw[i].dev == dev) {
+            return &i2c_target_dw[i];
+        }
+    }
+    return NULL;
+}
+
+#endif
 
 /******************************************************************************/
 // zephyr bindings
@@ -92,8 +128,16 @@ static int i2c_target_stop(struct i2c_target_config *config) {
         // Assume a stop without a start is a 0-byte write.
         machine_i2c_target_data_addr_match(&machine_i2c_target_data[0], false);
     }
-    self->state = STATE_IDLE;
     machine_i2c_target_data_t *data = &machine_i2c_target_data[0];
+    #if I2C_TARGET_DW_NO_RX_DONE
+    if (self->state == STATE_READING && i2c_target_dw_find(self->dev) != NULL) {
+        // Other ports and drivers request one more byte than the controller reads (for rp2
+        // that is the RX_DONE event).  Do the same here so that the events and the memory
+        // address after a read are consistent.
+        machine_i2c_target_data_read_request(self, data);
+    }
+    #endif
+    self->state = STATE_IDLE;
     machine_i2c_target_data_stop(data);
     return 0;
 }
@@ -187,6 +231,19 @@ static void mp_machine_i2c_target_print(const mp_print_t *print, mp_obj_t self_i
 }
 
 static void mp_machine_i2c_target_deinit(machine_i2c_target_obj_t *self) {
+    #if I2C_TARGET_HAS_DW
+    // The DesignWare driver leaves the target interrupts enabled.  The next start condition
+    // on the bus would then trigger an interrupt which the driver never clears, and that
+    // hangs the system.  A controller transfer sets the interrupt mask as needed.
+    const i2c_target_dw_t *dw = i2c_target_dw_find(self->dev);
+    unsigned int key = irq_lock();
     i2c_target_unregister(self->dev, &self->cfg);
+    if (dw != NULL) {
+        sys_write32(0, dw->base + I2C_TARGET_DW_REG_INTR_MASK);
+    }
+    irq_unlock(key);
+    #else
+    i2c_target_unregister(self->dev, &self->cfg);
+    #endif
     self->dev = NULL;
 }
