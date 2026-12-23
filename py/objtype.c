@@ -1325,7 +1325,7 @@ static void super_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind
     mp_obj_print_helper(print, self->type, PRINT_STR);
     mp_print_str(print, ", ");
     mp_obj_print_helper(print, self->obj, PRINT_STR);
-    mp_print_str(print, ">");
+    mp_putc(print, '>');
 }
 
 static mp_obj_t super_make_new(const mp_obj_type_t *type_in, size_t n_args, size_t n_kw, const mp_obj_t *args) {

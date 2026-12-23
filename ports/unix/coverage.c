@@ -182,7 +182,7 @@ static void pairheap_test(size_t nops, int *ops) {
         ;
         heap = mp_pairheap_pop(pairheap_lt, heap);
     }
-    mp_printf(&mp_plat_print, "\n");
+    mp_putc(&mp_plat_print, '\n');
 }
 
 static mp_sched_node_t mp_coverage_sched_node;
@@ -570,7 +570,7 @@ static mp_obj_t extra_coverage(void) {
         static const qstr fields[] = {MP_QSTR_start, MP_QSTR_stop, MP_QSTR_step};
         static const mp_obj_t items[] = {MP_OBJ_NEW_SMALL_INT(1), MP_OBJ_NEW_SMALL_INT(2), MP_OBJ_NEW_SMALL_INT(3)};
         mp_obj_print_helper(&mp_plat_print, mp_obj_new_attrtuple(fields, 3, items), PRINT_REPR);
-        mp_printf(&mp_plat_print, "\n");
+        mp_putc(&mp_plat_print, '\n');
     }
 
     // str

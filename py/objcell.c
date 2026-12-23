@@ -36,7 +36,7 @@ static void cell_print(const mp_print_t *print, mp_obj_t o_in, mp_print_kind_t k
     } else {
         mp_obj_print_helper(print, o->obj, PRINT_REPR);
     }
-    mp_print_str(print, ">");
+    mp_putc(print, '>');
 }
 #endif
 

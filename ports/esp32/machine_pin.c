@@ -157,7 +157,7 @@ static void machine_pin_print(const mp_print_t *print, mp_obj_t self_in, mp_prin
         mp_printf(print, ", drive=Pin.DRIVE_%u", gpio_io_config.drv);
     }
     #endif
-    mp_printf(print, ")");
+    mp_putc(print, ')');
 }
 
 // pin.init(mode=None, pull=-1, *, value, drive, hold)

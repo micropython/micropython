@@ -169,7 +169,7 @@ static void machine_pin_print(const mp_print_t *print, mp_obj_t self_in, mp_prin
     if (alt_func != PINMUX_ALTERNATE_FUNCTION_0) {
         mp_printf(print, ", alt=%u", alt_func);
     }
-    mp_printf(print, ")");
+    mp_putc(print, ')');
 }
 
 enum {

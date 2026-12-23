@@ -156,7 +156,7 @@ static void mp_obj_template_print(const mp_print_t *print, mp_obj_t self_in, mp_
     mp_obj_print_helper(print, self->strings, PRINT_REPR);
     mp_printf(print, ", %q=", (qstr)MP_QSTR_interpolations);
     mp_obj_print_helper(print, self->interpolations, PRINT_REPR);
-    mp_print_str(print, ")");
+    mp_putc(print, ')');
 }
 
 static mp_obj_t mp_obj_template_binary_op(mp_binary_op_t op, mp_obj_t lhs_in, mp_obj_t rhs_in) {
@@ -354,7 +354,7 @@ static void mp_obj_interpolation_print(const mp_print_t *print, mp_obj_t self_in
     mp_obj_print_helper(print, self->conversion, PRINT_REPR);
     mp_print_str(print, ", ");
     mp_obj_print_helper(print, self->format_spec, PRINT_REPR);
-    mp_print_str(print, ")");
+    mp_putc(print, ')');
 }
 
 static void mp_obj_interpolation_attr(mp_obj_t self_in, qstr attr, mp_obj_t *dest) {

@@ -789,7 +789,7 @@ void spi_print(const mp_print_t *print, const spi_t *spi_obj, bool legacy) {
             mp_printf(print, ", crc=0x%x", spi->Init.CRCPolynomial);
         }
     }
-    mp_print_str(print, ")");
+    mp_putc(print, ')');
 }
 
 #if MICROPY_PY_MACHINE_SPI

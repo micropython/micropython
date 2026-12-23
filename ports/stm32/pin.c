@@ -112,7 +112,7 @@ const machine_pin_obj_t *pin_find(mp_obj_t user_obj) {
         if (pin_class_debug) {
             mp_printf(print, "Pin map passed pin ");
             mp_obj_print(MP_OBJ_FROM_PTR(pin_obj), PRINT_STR);
-            mp_printf(print, "\n");
+            mp_putc(print, '\n');
         }
         return pin_obj;
     }
@@ -128,7 +128,7 @@ const machine_pin_obj_t *pin_find(mp_obj_t user_obj) {
                 mp_obj_print(user_obj, PRINT_REPR);
                 mp_printf(print, " to ");
                 mp_obj_print(o, PRINT_STR);
-                mp_printf(print, "\n");
+                mp_putc(print, '\n');
             }
             return MP_OBJ_TO_PTR(o);
         }
@@ -146,7 +146,7 @@ const machine_pin_obj_t *pin_find(mp_obj_t user_obj) {
                 mp_obj_print(user_obj, PRINT_REPR);
                 mp_printf(print, " to ");
                 mp_obj_print(o, PRINT_STR);
-                mp_printf(print, "\n");
+                mp_putc(print, '\n');
             }
             return MP_OBJ_TO_PTR(o);
         }
@@ -160,7 +160,7 @@ const machine_pin_obj_t *pin_find(mp_obj_t user_obj) {
             mp_obj_print(user_obj, PRINT_REPR);
             mp_printf(print, " to ");
             mp_obj_print(MP_OBJ_FROM_PTR(pin_obj), PRINT_STR);
-            mp_printf(print, "\n");
+            mp_putc(print, '\n');
         }
         return pin_obj;
     }
@@ -173,7 +173,7 @@ const machine_pin_obj_t *pin_find(mp_obj_t user_obj) {
             mp_obj_print(user_obj, PRINT_REPR);
             mp_printf(print, " to ");
             mp_obj_print(MP_OBJ_FROM_PTR(pin_obj), PRINT_STR);
-            mp_printf(print, "\n");
+            mp_putc(print, '\n');
         }
         return pin_obj;
     }
@@ -237,7 +237,7 @@ static void pin_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t
                 mp_printf(print, ", alt=Pin.%q)", af_obj->name);
             }
         } else {
-            mp_print_str(print, ")");
+            mp_putc(print, ')');
         }
     }
 }

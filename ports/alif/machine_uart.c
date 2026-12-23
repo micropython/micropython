@@ -233,12 +233,12 @@ static void mp_machine_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_
     }
     mp_printf(print, "flow=");
     if (self->flow == 0) {
-        mp_printf(print, "0");
+        mp_putc(print, '0');
     } else {
         if (self->flow & UART_FLOW_CONTROL_RTS) {
             mp_printf(print, "RTS");
             if (self->flow & UART_FLOW_CONTROL_CTS) {
-                mp_printf(print, "|");
+                mp_putc(print, '|');
             }
         }
         if (self->flow & UART_FLOW_CONTROL_CTS) {

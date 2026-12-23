@@ -43,7 +43,7 @@ static void slice_print(const mp_print_t *print, mp_obj_t o_in, mp_print_kind_t 
     mp_obj_print_helper(print, o->stop, PRINT_REPR);
     mp_print_str(print, ", ");
     mp_obj_print_helper(print, o->step, PRINT_REPR);
-    mp_print_str(print, ")");
+    mp_putc(print, ')');
 }
 
 static mp_obj_t slice_unary_op(mp_unary_op_t op, mp_obj_t o_in) {

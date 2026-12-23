@@ -68,7 +68,7 @@ static void mp_machine_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_
         if (self->mp_irq_trigger != 0) {
             mp_printf(print, ", irq=0x%x", self->mp_irq_trigger);
         }
-        mp_print_str(print, ")");
+        mp_putc(print, ')');
     }
 }
 

@@ -233,7 +233,7 @@ static void print_completions(const mp_print_t *print,
                 }
                 if (line_len + gap + d_len <= MAX_LINE_LEN) {
                     for (int j = 0; j < gap; ++j) {
-                        mp_print_str(print, " ");
+                        mp_putc(print, ' ');
                     }
                     mp_print_str(print, d_str);
                     line_len += gap + d_len;
@@ -244,7 +244,7 @@ static void print_completions(const mp_print_t *print,
             }
         }
     }
-    mp_print_str(print, "\n");
+    mp_putc(print, '\n');
 }
 
 size_t mp_repl_autocomplete(const char *str, size_t len, const mp_print_t *print, const char **compl_str) {
