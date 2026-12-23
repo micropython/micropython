@@ -33,6 +33,14 @@ print(_thread.stack_size(sz))
 print(_thread.stack_size() == sz)
 print(_thread.stack_size())
 
+# test that a negative stack size is rejected and doesn't change the stack size
+_thread.stack_size(sz)
+try:
+    _thread.stack_size(-1)
+except ValueError:
+    print("ValueError")
+print(_thread.stack_size() == sz)
+
 lock = _thread.allocate_lock()
 n_thread = 2
 n_finished = 0
