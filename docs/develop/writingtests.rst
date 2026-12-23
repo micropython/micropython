@@ -113,6 +113,7 @@ The -t option accepts the following for the test instance:
 * ``--via-mpy`` - Compile .py files to .mpy first
 * ``--heapsize`` - Set heap size for tests
 * ``-j, --jobs N`` - Number of tests to run simultaneously
+* ``--generate-exp`` - Create or update .exp files with MicroPython's output for each test that is run
 
 Set the MICROPY_MPYCROSS environment variable to use a specific version of ``mpy-cross`` when using ``--via-mpy``.
 
@@ -146,3 +147,6 @@ Set the MICROPY_MPYCROSS environment variable to use a specific version of ``mpy
 
    # Re-run only failed tests from previous run
    $ ./run-tests.py --run-failures
+
+   # Run the specified tests(s) and create or update .exp file(s) with MicroPython's output
+   $ ./run-tests.py --generate-exp basics/array_micropython.py
