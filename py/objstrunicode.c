@@ -40,7 +40,6 @@ static mp_obj_t mp_obj_new_str_iterator(mp_obj_t str, mp_obj_iter_buf_t *iter_bu
 /* str                                                                        */
 
 static void uni_print_quoted(const mp_print_t *print, const byte *str_data, uint str_len) {
-    // this escapes characters, but it will be very slow to print (calling print many times)
     bool has_single_quote = false;
     bool has_double_quote = false;
     for (const byte *s = str_data, *top = str_data + str_len; !has_double_quote && s < top; s++) {
@@ -54,20 +53,35 @@ static void uni_print_quoted(const mp_print_t *print, const byte *str_data, uint
     if (has_single_quote && !has_double_quote) {
         quote_char = '"';
     }
-    mp_printf(print, "%c", quote_char);
+    mp_print_str(print, quote_char == '\'' ? "'" : "\"");
     const byte *s = str_data, *top = str_data + str_len;
+    const byte *printed = s;
     while (s < top) {
-        const byte *seq_start = s;
         unichar ch;
-        ch = utf8_get_char(s);
-        s = utf8_next_char(s);
-        size_t seq_len = s - seq_start;
+        const byte *next_s;
+        if (*s >= 32 && *s <= 126 && *s != quote_char && *s != '\\') {
+            s++;
+            continue;
+        } else if (*s >= 128) {
+            ch = utf8_get_char(s);
+            next_s = utf8_next_char(s);
+            // Printable Unicode character (excluding surrogates) - output UTF-8 bytes directly
+            if ((ch < 0xD800) || (ch >= 0xE000 && ch < 0x110000)) {
+                s = next_s;
+                continue;
+            }
+        } else {
+            ch = *s;
+            next_s = s + 1;
+        }
+
+        if (s > printed) {
+            print->print_strn(print->data, (const char *)printed, s - printed);
+        }
         if (ch == quote_char) {
-            mp_printf(print, "\\%c", quote_char);
+            mp_print_str(print, quote_char == '\'' ? "\\'" : "\\\"");
         } else if (ch == '\\') {
             mp_print_str(print, "\\\\");
-        } else if (32 <= ch && ch <= 126) {
-            mp_printf(print, "%c", ch);
         } else if (ch == '\n') {
             mp_print_str(print, "\\n");
         } else if (ch == '\r') {
@@ -76,12 +90,6 @@ static void uni_print_quoted(const mp_print_t *print, const byte *str_data, uint
             mp_print_str(print, "\\t");
         } else if (ch <= 127) {
             mp_printf(print, "\\x%02x", ch);
-        } else if (ch < 0xD800) {
-            // Printable Unicode character (excluding surrogates) - output UTF-8 bytes directly
-            print->print_strn(print->data, (const char *)seq_start, seq_len);
-        } else if (ch >= 0xE000 && ch < 0x110000) {
-            // Printable Unicode character (after surrogates) - output UTF-8 bytes directly
-            print->print_strn(print->data, (const char *)seq_start, seq_len);
         } else if (ch < 0x10000) {
             // Surrogate (0xD800-0xDFFF) - output as \uXXXX escape.
             mp_printf(print, "\\u%04x", ch);
@@ -89,8 +97,13 @@ static void uni_print_quoted(const mp_print_t *print, const byte *str_data, uint
             // Invalid (>=0x110000) - output as \UXXXXXXXX escape.
             mp_printf(print, "\\U%08x", ch);
         }
+        s = next_s;
+        printed = s;
     }
-    mp_printf(print, "%c", quote_char);
+    if (s > printed) {
+        print->print_strn(print->data, (const char *)printed, s - printed);
+    }
+    mp_print_str(print, quote_char == '\'' ? "'" : "\"");
 }
 
 static void uni_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
