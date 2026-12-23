@@ -54,6 +54,9 @@
 
 #define MP_BLUETOOTH_ZEPHYR_MAX_SERVICES            (8)
 
+// Maximum number of indications waiting for an acknowledgement.
+#define MP_BLUETOOTH_ZEPHYR_MAX_INDICATIONS         (4)
+
 /* This masks Permission bits from GATT API */
 #define GATT_PERM_MASK  (BT_GATT_PERM_READ | \
     BT_GATT_PERM_READ_AUTHEN | \
@@ -134,6 +137,10 @@ static size_t bt_sd_len = 0;
 
 static mp_bt_zephyr_conn_t *mp_bt_zephyr_next_conn;
 
+// Zephyr accesses these parameters until the indication completed.
+// An entry is free if attr is NULL.
+static struct bt_gatt_indicate_params mp_bt_zephyr_indicate_params[MP_BLUETOOTH_ZEPHYR_MAX_INDICATIONS];
+
 static mp_bt_zephyr_conn_t *mp_bt_zephyr_find_connection(uint8_t conn_handle);
 static void mp_bt_zephyr_insert_connection(mp_bt_zephyr_conn_t *connection);
 static void mp_bt_zephyr_remove_connection(uint8_t conn_handle);
@@ -147,6 +154,7 @@ static void add_ccc(struct bt_gatt_attr *attr, struct bt_gatt_attr *attr_desc);
 static void add_cep(const struct bt_gatt_attr *attr_chrc, struct bt_gatt_attr *attr_desc);
 static void add_descriptor(struct bt_gatt_attr *chrc, struct add_descriptor *d, struct bt_gatt_attr *attr_desc);
 static void mp_bt_zephyr_gatt_indicate_done(struct bt_conn *conn, struct bt_gatt_indicate_params *params, uint8_t err);
+static int mp_bt_zephyr_gatt_indicate(struct bt_conn *conn, const struct bt_gatt_attr *attr, const uint8_t *value, size_t value_len);
 static struct bt_gatt_attr *mp_bt_zephyr_find_attr_by_handle(uint16_t value_handle);
 
 static struct bt_conn_cb mp_bt_zephyr_conn_callbacks = {
@@ -685,17 +693,9 @@ int mp_bluetooth_gatts_write(uint16_t value_handle, const uint8_t *value, size_t
         mp_bluetooth_gatts_db_entry_t *ccc_entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, value_handle + 2);
 
         if (ccc_entry && (ccc_entry->data[0] == BT_GATT_CCC_NOTIFY)) {
-            err = bt_gatt_notify(NULL, attr_val, value, value_len);
+            err = bt_err_to_errno(bt_gatt_notify(NULL, attr_val, value, value_len));
         } else if (ccc_entry && (ccc_entry->data[0] == BT_GATT_CCC_INDICATE)) {
-            struct bt_gatt_indicate_params params = {
-                .uuid = NULL,
-                .attr = attr_val,
-                .func = mp_bt_zephyr_gatt_indicate_done,
-                .destroy = NULL,
-                .data = value,
-                .len = value_len
-            };
-            err = bt_gatt_indicate(NULL, &params);
+            err = mp_bt_zephyr_gatt_indicate(NULL, attr_val, value, value_len);
         }
     }
     return err;
@@ -706,6 +706,35 @@ static void mp_bt_zephyr_gatt_indicate_done(struct bt_conn *conn, struct bt_gatt
     bt_conn_get_info(conn, &info);
     uint16_t chr_handle = params->attr->handle - 1;
     mp_bluetooth_gatts_on_indicate_complete(info.id, chr_handle, err);
+}
+
+static void mp_bt_zephyr_gatt_indicate_destroy(struct bt_gatt_indicate_params *params) {
+    params->attr = NULL;
+}
+
+// If conn is NULL, all subscribed connections are indicated.
+static int mp_bt_zephyr_gatt_indicate(struct bt_conn *conn, const struct bt_gatt_attr *attr, const uint8_t *value, size_t value_len) {
+    for (size_t i = 0; i < MP_BLUETOOTH_ZEPHYR_MAX_INDICATIONS; ++i) {
+        struct bt_gatt_indicate_params *params = &mp_bt_zephyr_indicate_params[i];
+        if (params->attr != NULL) {
+            continue;
+        }
+        *params = (struct bt_gatt_indicate_params) {
+            .attr = attr,
+            .func = mp_bt_zephyr_gatt_indicate_done,
+            .destroy = mp_bt_zephyr_gatt_indicate_destroy,
+            // Zephyr copies the data before bt_gatt_indicate() returns.
+            .data = value,
+            .len = value_len,
+        };
+        int err = bt_gatt_indicate(conn, params);
+        if (err && (conn != NULL || params->_ref == 0)) {
+            // Nothing was sent, so destroy will not be called.
+            mp_bt_zephyr_gatt_indicate_destroy(params);
+        }
+        return bt_err_to_errno(err);
+    }
+    return MP_ENOMEM;
 }
 
 static ssize_t mp_bt_zephyr_gatts_attr_read(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf, uint16_t len, uint16_t offset) {
@@ -790,6 +819,14 @@ int mp_bluetooth_gatts_notify_indicate(uint16_t conn_handle, uint16_t value_hand
         return ERRNO_BLUETOOTH_NOT_ACTIVE;
     }
 
+    if (value == NULL) {
+        // No value given: send the value of the local database.
+        int err = mp_bluetooth_gatts_read(value_handle, &value, &value_len);
+        if (err) {
+            return err;
+        }
+    }
+
     int err = MP_ENOENT;
     mp_bt_zephyr_conn_t *connection = mp_bt_zephyr_find_connection(conn_handle);
 
@@ -799,19 +836,11 @@ int mp_bluetooth_gatts_notify_indicate(uint16_t conn_handle, uint16_t value_hand
         if (attr_val) {
             switch (gatts_op) {
                 case MP_BLUETOOTH_GATTS_OP_NOTIFY: {
-                    err = bt_gatt_notify(connection->conn, attr_val, value, value_len);
+                    err = bt_err_to_errno(bt_gatt_notify(connection->conn, attr_val, value, value_len));
                     break;
                 }
                 case MP_BLUETOOTH_GATTS_OP_INDICATE: {
-                    struct bt_gatt_indicate_params params = {
-                        .uuid = NULL,
-                        .attr = attr_val,
-                        .func = mp_bt_zephyr_gatt_indicate_done,
-                        .destroy = NULL,
-                        .data = value,
-                        .len = value_len
-                    };
-                    err = bt_gatt_indicate(connection->conn, &params);
+                    err = mp_bt_zephyr_gatt_indicate(connection->conn, attr_val, value, value_len);
                     break;
                 }
             }
