@@ -32,6 +32,8 @@ my_print(json.loads('"abc\\ndef"'))
 my_print(json.loads('"abc\\rdef"'))
 my_print(json.loads('"abc\\tdef"'))
 my_print(json.loads('"abc\\uabcd"'))
+my_print(json.loads('"\\""'))
+my_print(json.loads('"\\/"'))
 
 # whitespace handling
 my_print(json.loads('{\n\t"a":[]\r\n, "b":[1], "c":{"3":4}     \n\r\t\r\r\r\n}'))
@@ -93,5 +95,119 @@ except ValueError:
 # incomplete nested object declaration
 try:
     my_print(json.loads('[0, {"a":0, '))
+except ValueError:
+    print("ValueError")
+
+# incorrect base 10 number representation
+try:
+    my_print(json.loads("[-01]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads("[-012]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads("[012]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads("[+012]"))
+except ValueError:
+    print("ValueError")
+
+# non-string object keys
+try:
+    my_print(json.loads("{1:1}"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{1:"1"}'))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads("{null:null}"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{null: "value"}'))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads("{9999E9999:1}"))
+except ValueError:
+    print("ValueError")
+
+# unsupported string escape
+try:
+    my_print(json.loads('"\\a"'))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('"\\z"'))
+except ValueError:
+    print("ValueError")
+
+# dict pair with key and no value
+try:
+    my_print(json.loads('{"key":}'))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{"key":"value", "key2":}'))
+except ValueError:
+    print("ValueError")
+
+# multiple element separators
+try:
+    my_print(json.loads('{"a"::"b"}'))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads("[1,,2]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads("[1,:2]"))
+except ValueError:
+    print("ValueError")
+
+# trailing separators
+try:
+    my_print(json.loads("[1,]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{"key":"value",}'))
+except ValueError:
+    print("ValueError")
+
+# missing separators
+try:
+    my_print(json.loads("[1 true]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{"a":1 "b":2}'))
+except ValueError:
+    print("ValueError")
+
+# missing initial items
+try:
+    my_print(json.loads("[, 1]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{, "a": 1}'))
+except ValueError:
+    print("ValueError")
+
+# mismatched separators
+try:
+    my_print(json.loads("[1:2]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{"a","b"}'))
 except ValueError:
     print("ValueError")
