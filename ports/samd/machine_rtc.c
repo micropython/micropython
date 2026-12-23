@@ -77,12 +77,13 @@ void machine_rtc_start(bool force) {
 
 // Get the time from the RTC and put it into a tm struct.
 void rtc_gettime(timeutils_struct_time_t *tm) {
-    tm->tm_year = RTC->MODE2.CLOCK.bit.YEAR + 2000;
-    tm->tm_mon = RTC->MODE2.CLOCK.bit.MONTH;
-    tm->tm_mday = RTC->MODE2.CLOCK.bit.DAY;
-    tm->tm_hour = RTC->MODE2.CLOCK.bit.HOUR;
-    tm->tm_min = RTC->MODE2.CLOCK.bit.MINUTE;
-    tm->tm_sec = RTC->MODE2.CLOCK.bit.SECOND;
+    RTC_MODE2_CLOCK_Type clock = { .reg = RTC->MODE2.CLOCK.reg };
+    tm->tm_year = clock.bit.YEAR + 2000;
+    tm->tm_mon = clock.bit.MONTH;
+    tm->tm_mday = clock.bit.DAY;
+    tm->tm_hour = clock.bit.HOUR;
+    tm->tm_min = clock.bit.MINUTE;
+    tm->tm_sec = clock.bit.SECOND;
 }
 
 static mp_obj_t machine_rtc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
