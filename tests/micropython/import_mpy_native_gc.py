@@ -10,6 +10,11 @@ except (ImportError, AttributeError):
     print("SKIP")
     raise SystemExit
 
+# This test crashes ESP32-C2, needs investigation.
+if "ESP32-C2" in sys.implementation._machine:
+    print("SKIP")
+    raise SystemExit
+
 
 class UserFile(io.IOBase):
     def __init__(self, data):

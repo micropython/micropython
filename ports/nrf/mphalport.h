@@ -88,11 +88,15 @@ void mp_hal_get_random(size_t n, uint8_t *buf);
 #define mp_hal_pin_name(p)       ((p)->name)
 #define mp_hal_pin_high(p)       nrf_gpio_pin_set(p->pin)
 #define mp_hal_pin_low(p)        nrf_gpio_pin_clear(p->pin)
-#define mp_hal_pin_read(p)       (nrf_gpio_pin_dir_get(p->pin) == NRF_GPIO_PIN_DIR_OUTPUT) ? nrf_gpio_pin_out_read(p->pin) : nrf_gpio_pin_read(p->pin)
+// Read the pin level if the input buffer is connected (IN and OPEN_DRAIN modes),
+// otherwise read back the output level (OUT mode).
+#define mp_hal_pin_read(p)       ((nrf_gpio_pin_input_get((p)->pin) == NRF_GPIO_PIN_INPUT_CONNECT) ? nrf_gpio_pin_read((p)->pin) : nrf_gpio_pin_out_read((p)->pin))
 #define mp_hal_pin_write(p, v)   ((v) ? mp_hal_pin_high(p) : mp_hal_pin_low(p))
 #define mp_hal_pin_od_low(p)     mp_hal_pin_low(p)
 #define mp_hal_pin_od_high(p)    mp_hal_pin_high(p)
-#define mp_hal_pin_open_drain(p) nrf_gpio_cfg_input(p->pin, NRF_GPIO_PIN_NOPULL)
+// Configure as an output that only drives low (S0D1), with the input connected
+// so mp_hal_pin_read() returns the level of the line.
+#define mp_hal_pin_open_drain(p) nrf_gpio_cfg((p)->pin, NRF_GPIO_PIN_DIR_OUTPUT, NRF_GPIO_PIN_INPUT_CONNECT, NRF_GPIO_PIN_NOPULL, NRF_GPIO_PIN_S0D1, NRF_GPIO_PIN_NOSENSE)
 
 #if MICROPY_PY_TIME_TICKS
 void rtc1_init_time_ticks();
