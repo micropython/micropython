@@ -349,8 +349,8 @@ Functions and types
 
     Unlike CPython, MicroPython does not prevent a ``bytearray`` or
     ``io.BytesIO`` object from being resized while a ``memoryview`` still
-    references it; doing so can leave the ``memoryview`` referencing invalid,
-    freed memory.
+    references it; doing so can leave the ``memoryview`` referencing the
+    object's old data, detached from the object.
 
     - :ref:`cpydiff_types_memoryview_invalid`
 
