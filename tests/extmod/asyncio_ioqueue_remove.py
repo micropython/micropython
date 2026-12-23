@@ -24,11 +24,13 @@ class MockDuplexStream(io.IOBase):
         self.rx_buf = b""
         self.tx_ready = False
         self.tx_log = b""
+        self.polled = 0
 
     def ioctl(self, req, arg):
         if req == _MP_STREAM_GET_FILENO:
             return -1
         if req == _MP_STREAM_POLL:
+            self.polled = arg & (_MP_STREAM_POLL_RD | _MP_STREAM_POLL_WR)
             ret = 0
             if (arg & _MP_STREAM_POLL_RD) and self.rx_buf:
                 ret |= _MP_STREAM_POLL_RD
@@ -132,6 +134,25 @@ async def main():
         print("case 3 ok:", res)
     except asyncio.TimeoutError:
         print("case 3 FAIL: reader was orphaned")
+
+    # Case 4: only directions that still have a waiting task must be polled, and
+    # the stream must be unregistered when its last waiting task is cancelled.
+    raw4 = MockDuplexStream()
+    stream4 = asyncio.StreamReader(raw4)
+
+    r_task = asyncio.create_task(reader(stream4, 4))
+    w_task = asyncio.create_task(writer(stream4, b"blocked"))
+    await asyncio.sleep(0.01)
+    print("case 4 polled:", raw4.polled)
+    for task in (r_task, w_task):
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        raw4.polled = 0
+        await asyncio.sleep(0.01)
+        print("case 4 polled:", raw4.polled)
 
 
 asyncio.run(main())

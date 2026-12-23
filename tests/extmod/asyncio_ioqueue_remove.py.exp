@@ -13,3 +13,8 @@ writer waiting
 writer cancelled
 reader got: b'ping'
 case 3 ok: b'ping'
+reader waiting
+writer waiting
+case 4 polled: 5
+case 4 polled: 4
+case 4 polled: 0
