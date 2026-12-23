@@ -560,7 +560,7 @@ static mp_obj_t array_subscr(mp_obj_t self_in, mp_obj_t index_in, mp_obj_t value
             assert(sz > 0);
             #if MICROPY_PY_BUILTINS_MEMORYVIEW
             if (o->base.type == &mp_type_memoryview) {
-                if (slice.start > memview_offset_max) {
+                if (slice.start > memview_offset_max - (mp_int_t)o->memview_offset) {
                     mp_raise_msg(&mp_type_OverflowError, MP_ERROR_TEXT("memoryview offset too large"));
                 }
                 res = m_new_obj(mp_obj_array_t);
