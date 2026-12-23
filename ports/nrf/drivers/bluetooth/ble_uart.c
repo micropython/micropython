@@ -39,6 +39,10 @@
 
 #if MICROPY_PY_BLE_NUS
 
+#include "ble_gap.h"
+#include "ble_hci.h"
+#include "nrf_error.h"
+
 static ubluepy_uuid_obj_t uuid_obj_service = {
     .base.type = &ubluepy_uuid_type,
     .type = UBLUEPY_UUID_128_BIT,
@@ -84,6 +88,8 @@ static ubluepy_peripheral_obj_t ble_uart_peripheral = {
 
 static volatile bool m_cccd_enabled;
 static volatile bool m_connected;
+// Whether to advertise, so that hosts can find the console and connect
+static volatile bool m_advertise = true;
 
 ringBuffer_typedef(uint8_t, ringbuffer_t);
 
@@ -171,7 +177,9 @@ static void gap_event_handler(mp_obj_t self_in, uint16_t event_id, uint16_t conn
         self->conn_handle = 0xFFFF;      // invalid connection handle
         m_connected = false;
         m_cccd_enabled = false;
-        ble_uart_advertise();
+        if (m_advertise) {
+            ble_uart_advertise();
+        }
     }
 }
 
@@ -275,12 +283,14 @@ void ble_uart_init0(void) {
 
     m_connected = false;
 
+    // A soft reset switches advertising back on
+    m_advertise = true;
     ble_uart_advertise();
 }
 
 void ble_uart_advertise(void) {
 #if BLUETOOTH_WEBBLUETOOTH_REPL
-    while (!m_connected) {
+    while (!m_connected && m_advertise) {
         (void)ble_drv_advertise_data(&m_adv_data_uart_service);
         mp_hal_delay_ms(500);
         (void)ble_drv_advertise_data(&m_adv_data_eddystone_url);
@@ -291,6 +301,58 @@ void ble_uart_advertise(void) {
 #else
     (void)ble_drv_advertise_data(&m_adv_data_uart_service);
 #endif // BLUETOOTH_WEBBLUETOOTH_REPL
+}
+
+// Switch advertising off, so that nobody can find the console, or on again.
+void ble_uart_advertising_set(bool advertise) {
+    if (!advertise) {
+        // Clear the flag first, so that a disconnect does not restart
+        // advertising while it is being stopped.
+        m_advertise = false;
+        if (ble_drv_stack_enabled()) {
+            ble_drv_advertise_stop();
+        }
+        return;
+    }
+    // Set the flag first, so that a host that connects and hangs up at
+    // once gets advertising started again by the disconnect.
+    m_advertise = true;
+    if (!m_connected && ble_drv_stack_enabled()) {
+        // Always (re)start, as advertising may have been stopped elsewhere.
+        // Advertise only the UART service: in WebBluetooth builds,
+        // ble_uart_advertise() does not return until a host connects.
+        nlr_buf_t nlr;
+        if (nlr_push(&nlr) == 0) {
+            (void)ble_drv_advertise_data(&m_adv_data_uart_service);
+            nlr_pop();
+        } else {
+            // Not advertising after all
+            m_advertise = false;
+            nlr_jump(nlr.ret_val);
+        }
+    }
+}
+
+// Hang up a connected central; if advertising is on, it starts again.
+void ble_uart_disconnect(void) {
+    if (!m_connected || !ble_drv_stack_enabled()) {
+        return;
+    }
+    // Notifying on the closing link raises a fatal exception, so stop output.
+    bool cccd_enabled = m_cccd_enabled;
+    m_cccd_enabled = false;
+    uint32_t err_code = sd_ble_gap_disconnect(ble_uart_peripheral.conn_handle,
+        BLE_HCI_REMOTE_USER_TERMINATED_CONNECTION);
+    // NRF_ERROR_INVALID_STATE means the link is already closing.
+    if (err_code != 0 && err_code != NRF_ERROR_INVALID_STATE) {
+        m_cccd_enabled = cccd_enabled;
+        mp_raise_msg_varg(&mp_type_OSError,
+            MP_ERROR_TEXT("Can not disconnect. status: 0x" HEX2_FMT), (uint16_t)err_code);
+    }
+}
+
+bool ble_uart_advertising(void) {
+    return m_advertise;
 }
 
 bool ble_uart_connected(void) {
