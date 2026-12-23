@@ -7,9 +7,9 @@
         "Dual-core",
         "QWIIC-Compatible I2C/UART port",
         "SWD/ADC port protected by Shottky trigger",
-        "Single button RESET/BOOT"
-        "Toggle to change button functionality"
-        "FIDO2/U2F/OpenPGP security key"
+        "Single button RESET/BOOT",
+        "Toggle to change button functionality",
+        "FIDO2/U2F/OpenPGP security key",
         "USB-C"
     ],
     "images": [
