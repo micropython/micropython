@@ -257,6 +257,16 @@ void soft_timer_init(void) {
     hardware_alarm_set_callback(MICROPY_HW_SOFT_TIMER_ALARM_NUM, soft_timer_hardware_callback);
 }
 
+void mp_wake_other_core(void) {
+    #if MICROPY_PY_THREAD
+    // Only needed while Python code runs on core1. Sends the event to both
+    // cores, so skip it otherwise to keep this core's next WFE effective.
+    if (core1_entry != NULL) {
+        __sev();
+    }
+    #endif
+}
+
 void mp_wfe_or_timeout(uint32_t timeout_ms) {
     best_effort_wfe_or_timeout(delayed_by_ms(get_absolute_time(), timeout_ms));
 }
