@@ -276,6 +276,11 @@ mp_uint_t mp_thread_create(void *(*entry)(void *), void *arg, size_t *stack_size
         goto er;
     }
 
+    // adjust stack_size to provide room to recover from hitting the limit
+    // (this must be done before the thread is created, because the new
+    // thread reads this value when it starts)
+    *stack_size -= THREAD_STACK_OVERFLOW_MARGIN;
+
     mp_thread_unix_begin_atomic_section();
 
     // create thread
@@ -285,9 +290,6 @@ mp_uint_t mp_thread_create(void *(*entry)(void *), void *arg, size_t *stack_size
         mp_thread_unix_end_atomic_section();
         goto er;
     }
-
-    // adjust stack_size to provide room to recover from hitting the limit
-    *stack_size -= THREAD_STACK_OVERFLOW_MARGIN;
 
     // add thread to linked list of all threads
     mp_thread_t *th = malloc(sizeof(mp_thread_t));
