@@ -42,6 +42,14 @@ try:
     super(1, 1)
 except TypeError:
     print('TypeError')
+try:
+    super((B,), B())
+except TypeError:
+    print('TypeError')
+try:
+    super((-1, B), B())
+except TypeError:
+    print('TypeError')
 
 # store/delete of super attribute not allowed
 assert hasattr(super(B, B()), 'foo')
