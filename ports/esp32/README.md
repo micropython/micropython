@@ -46,17 +46,19 @@ recommend finding a board based on ESP32-S3 with SPIRAM included (usually 2MB,
 Setting up ESP-IDF and the build environment
 --------------------------------------------
 
-MicroPython on ESP32 requires the Espressif IDF version 5 (IoT development
+MicroPython on ESP32 requires the Espressif IDF version 5 or 6 (IoT development
 framework, aka SDK).  The ESP-IDF includes the libraries and RTOS needed to
 manage the ESP32 microcontroller, as well as a way to manage the required
 build environment and toolchains needed to build the firmware.
 
+<!-- ESP-IDF-VERSIONS-DO-NOT-REMOVE -->
 The ESP-IDF changes quickly and MicroPython only supports certain versions. The
 current recommended version of ESP-IDF for MicroPython is v5.5.6. MicroPython
 also supports v5.3, v5.4, v5.4.1, v5.4.2, v5.5.1, v5.5.2, v5.5.4, v5.5.5
 and v6.1 (ESP-IDF v6 is tested with v6.1; the committed lockfiles in the `lockfiles/`
 subdirectory pin the 5.x component versions, and are only enforced on the
 newest 5.x release).
+<!-- ESP-IDF-VERSIONS-DO-NOT-REMOVE -->
 
 <!-- Important: If updating the above, please also update:
      * IDF_OLDEST_VER & IDF_NEWEST_VER in .github/workflows/port_esp32.yml
