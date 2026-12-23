@@ -53,6 +53,47 @@ typedef struct _machine_hard_spi_obj_t {
     struct spi_config config;
 } machine_hard_spi_obj_t;
 
+#if CONFIG_SPI_STM32
+
+#include <zephyr/drivers/clock_control/stm32_clock_control.h>
+
+typedef struct _machine_spi_stm32_clock_t {
+    const struct device *dev;
+    struct stm32_pclken pclken;
+} machine_spi_stm32_clock_t;
+
+// If there is more than one clock then the last one is the SPI kernel clock.
+#define SPI_STM32_CLOCK_ENTRY(node) \
+    { DEVICE_DT_GET(node), STM32_CLOCK_INFO(UTIL_DEC(DT_NUM_CLOCKS(node)), node) },
+
+static const machine_spi_stm32_clock_t machine_spi_stm32_clock[] = {
+    DT_FOREACH_STATUS_OKAY(st_stm32_spi, SPI_STM32_CLOCK_ENTRY)
+};
+
+#endif
+
+// Return the baudrate which the hardware uses for the requested baudrate.
+static uint32_t machine_hard_spi_actual_baudrate(const struct device *dev, uint32_t baudrate) {
+    #if CONFIG_SPI_STM32
+    // The clock divider is a power of 2, up to 256.  The driver selects the highest baudrate
+    // not above the requested one, but fails if the requested one is below the minimum.
+    for (size_t i = 0; i < MP_ARRAY_SIZE(machine_spi_stm32_clock); ++i) {
+        const machine_spi_stm32_clock_t *clock = &machine_spi_stm32_clock[i];
+        uint32_t rate;
+        if (clock->dev == dev
+            && clock_control_get_rate(DEVICE_DT_GET(STM32_CLOCK_CONTROL_NODE),
+                (clock_control_subsys_t)&clock->pclken, &rate) == 0) {
+            unsigned int shift = 1;
+            while (shift < 8 && (rate >> shift) > baudrate) {
+                ++shift;
+            }
+            return rate >> shift;
+        }
+    }
+    #endif
+    return baudrate;
+}
+
 static void machine_hard_spi_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
     machine_hard_spi_obj_t *self = self_in;
     const char *name = zephyr_device_get_name(self->dev);
@@ -111,7 +152,7 @@ mp_obj_t machine_hard_spi_make_new(const mp_obj_type_t *type, size_t n_args, siz
     }
 
     struct spi_config cfg = {
-        .frequency = args[ARG_baudrate].u_int,
+        .frequency = machine_hard_spi_actual_baudrate(dev, args[ARG_baudrate].u_int),
         .operation = (SPI_OP_MODE_CONTROLLER |
             args[ARG_polarity].u_int << 1 |
                 args[ARG_phase].u_int << 2 |
@@ -150,7 +191,7 @@ static void machine_hard_spi_init(mp_obj_base_t *obj, size_t n_args, const mp_ob
     uint16_t operation = self->config.operation;
 
     if (args[ARG_baudrate].u_int != -1) {
-        baudrate = args[ARG_baudrate].u_int;
+        baudrate = machine_hard_spi_actual_baudrate(self->dev, args[ARG_baudrate].u_int);
     } else {
         baudrate = self->config.frequency;
     }
