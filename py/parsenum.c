@@ -54,7 +54,7 @@ static MP_NORETURN void raise_exc(mp_obj_t exc, mp_lexer_t *lex) {
 typedef mp_int_t parsed_int_t;
 
 #define PARSED_INT_MUL_OVERFLOW mp_mul_mp_int_t_overflow
-#define PARSED_INT_FITS MP_SMALL_INT_FITS
+#define PARSED_INT_FITS(I, DIG) MP_SMALL_INT_FITS(I)
 #else
 // In the special case where bigint support is long long, we save code size by
 // parsing directly to long long and then return either a bigint or smallint
@@ -65,7 +65,8 @@ typedef mp_int_t parsed_int_t;
 typedef unsigned long long parsed_int_t;
 
 #define PARSED_INT_MUL_OVERFLOW mp_mul_ull_overflow
-#define PARSED_INT_FITS(I) ((I) <= (unsigned long long)LLONG_MAX + 1)
+// A wrapped unsigned sum is smaller than the digit just added.
+#define PARSED_INT_FITS(I, DIG) ((I) >= (DIG) && (I) <= (unsigned long long)LLONG_MAX + 1)
 #endif
 
 mp_obj_t mp_parse_num_integer(const char *restrict str_, size_t len, int base, mp_lexer_t *lex) {
@@ -119,7 +120,7 @@ mp_obj_t mp_parse_num_integer(const char *restrict str_, size_t len, int base, m
             goto overflow;
         }
         parsed_val += dig;
-        if (!PARSED_INT_FITS(parsed_val)) {
+        if (!PARSED_INT_FITS(parsed_val, dig)) {
             goto overflow;
         }
     }
