@@ -165,6 +165,14 @@ static void mp_obj_class_lookup(struct class_lookup_data *lookup, const mp_obj_t
                     // If we look up a class method, we need to return original type for which we
                     // do a lookup, not a (base) type in which we found the class method.
                     const mp_obj_type_t *org_type = (const mp_obj_type_t *)lookup->obj;
+                    #if MICROPY_BUILTIN_METHOD_CHECK_SELF_ARG
+                    if (type != org_type && mp_obj_is_instance_type(org_type) && mp_obj_is_native_type(type)
+                        && !mp_obj_is_type(elem->value, &mp_type_classmethod)) {
+                        // A built-in method found in the native base of a user class must
+                        // still check its self argument against that native base type.
+                        org_type = type;
+                    }
+                    #endif
                     mp_convert_member_lookup(MP_OBJ_NULL, org_type, elem->value, lookup->dest);
                 } else {
                     mp_obj_instance_t *obj = lookup->obj;
@@ -1520,6 +1528,9 @@ mp_obj_t mp_obj_cast_to_native_base(mp_obj_t self_in, mp_const_obj_t native_type
         return MP_OBJ_NULL;
     } else {
         mp_obj_instance_t *self = (mp_obj_instance_t *)MP_OBJ_TO_PTR(self_in);
+        if (self->subobj[0] == MP_OBJ_FROM_PTR(&mp_native_base_init_wrapper_obj)) {
+            return MP_OBJ_NULL;
+        }
         return self->subobj[0];
     }
 }
