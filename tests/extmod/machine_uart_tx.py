@@ -37,6 +37,12 @@ elif "rp2" in sys.platform:
 elif "samd" in sys.platform:
     timing_margin_us = 300
     bit_margin = 1
+elif "zephyr" in sys.platform:
+    initial_delay_ms = 20  # USB console may still be busy with the previous print
+    if "stm32" in sys.implementation._machine:
+        timing_margin_us = 2000  # driver has a gap after each byte, it doesn't use the FIFO
+    else:
+        timing_margin_us = 300
 
 # Test that write+flush takes the expected amount of time to execute.
 for bits_per_s in (2400, 9600, 115200):
