@@ -1,5 +1,6 @@
 from operator import add
 import os
+import re
 import sys
 from collections import defaultdict, namedtuple
 
@@ -11,9 +12,9 @@ SUPPORTED_AF = {
     "UART": ["TX", "RX", "CTS", "RTS"],
     "SPI": ["CLK", "MOSI", "MISO", "SELECT0", "SELECT1"],
     "PDM": ["CLK", "DATA"],
+    "TCPWM": ["LINE"],
     # TODO: Other active functionalities that we need to figure out:
     # - TDM
-    # - TCPWM
     # - SMIF
     # - CANFD
     # - PERIx_TR_IO
@@ -95,8 +96,6 @@ class PSE84Pin(boardgen.Pin):
         signal_channel = af.split("_")[2]
 
         # Find where the numeric part starts
-        import re
-
         match = re.match(r"^([A-Za-z]+)(\d+)$", signal_channel)
 
         if match:
@@ -106,6 +105,23 @@ class PSE84Pin(boardgen.Pin):
             # Fallback for unexpected format
             af_signal = signal_channel
             af_unit = None
+
+        af_supported = af_fn in SUPPORTED_AF and af_signal in SUPPORTED_AF[af_fn]
+
+        pin_af = PinAf(af_idx, af_fn, af_unit, af_signal, af_supported, af_name, af_ptr)
+        self._afs.append(pin_af)
+
+    def add_af_tcpwm(self, af_idx, af_name, af):
+        # The TCPWM alternate functions can appear directly as TCPWM0_LINE<n>
+        # or as a suffix after another function, e.g. SMIFx_..._TCPWM0_LINE<n>.
+        match = re.search(r"(TCPWM\d+)_(LINE(?:_COMPL)?)(\d+)$", af)
+        if not match:
+            return
+
+        af_ptr = match.group(1)
+        af_fn = "TCPWM"
+        af_signal = match.group(2)
+        af_unit = match.group(3)
 
         af_supported = af_fn in SUPPORTED_AF and af_signal in SUPPORTED_AF[af_fn]
 
@@ -154,6 +170,8 @@ class PSE84Pin(boardgen.Pin):
             self.add_af_scb(af_idx, af_name, af)
         elif af.startswith("PDM"):
             self.add_af_pdm(af_idx, af_name, af)
+        elif "TCPWM" in af:
+            self.add_af_tcpwm(af_idx, af_name, af)
         else:
             # TODO: Extend the parsing to other peripherals.
             pass
@@ -199,6 +217,9 @@ class PSE84PinGenerator(boardgen.PinGenerator):
         self._unhidden_spi = []
         self._unhidden_uart = []
 
+        # Sorted unique TCPWM0 counter numbers of the device.
+        self._tcpwm0_counters = []
+
     # Collect all unhidden ports from the available
     # pins.
     # This function can be only used after parse_board_csv()
@@ -241,12 +262,28 @@ class PSE84PinGenerator(boardgen.PinGenerator):
         self._unhidden_spi.sort(key=int)
         self._unhidden_uart.sort(key=int)
 
+    @staticmethod
+    def _tcpwm0_line_counters(pins):
+        counters = set()
+        for pin in pins:
+            for af in pin._afs:
+                if af.af_ptr == "TCPWM0" and af.af_signal == "LINE" and af.af_supported:
+                    counters.add(int(af.af_unit))
+        return counters
+
+    # Collect the TCPWM0 counters of the device from the LINE AFs of all the
+    # pins in the AF csv file (regardless of board availability). These provide
+    # the stable Timer/Counter/PWM ids, which must not depend on the board pins.
+    def add_tcpwm(self):
+        self._tcpwm0_counters = sorted(self._tcpwm0_line_counters(self._pins))
+
     # Override the parse_board_csv to add
     # the unhidden ports after parsing the board CSV.
     def parse_board_csv(self, filename):
         super().parse_board_csv(filename)
         self.add_ports()
         self.add_scbs()
+        self.add_tcpwm()
 
     # Override the default implementation just to change the default arguments
     # (extra header row, skip first column).
@@ -325,8 +362,33 @@ class PSE84PinGenerator(boardgen.PinGenerator):
         super().print_header(out_header)
         self.print_port_defines(out_header)
 
+    def print_tcpwm_defines(self, out_header):
+        print(file=out_header)
+        print(
+            f"#define MICROPY_PY_MACHINE_TCPWM0_NUM_COUNTERS ({len(self._tcpwm0_counters)})",
+            file=out_header,
+        )
+
+        print(file=out_header)
+        print("// The MICROPY_PY_MACHINE_TCPWM0_FOR_ALL_COUNTERS(DO) macro will", file=out_header)
+        print("// apply the DO macro to all the TCPWM0 counters of the device.", file=out_header)
+        print("// The DO macro takes as arguments: DO(idx, grp, cnt).", file=out_header)
+        print("// - idx: index of the counter (0 to NUM_COUNTERS - 1).", file=out_header)
+        print("// - grp: TCPWM0 group of the counter.", file=out_header)
+        print("// - cnt: TCPWM0 counter number ((grp << 8) | counter in group).", file=out_header)
+        print("#define MICROPY_PY_MACHINE_TCPWM0_FOR_ALL_COUNTERS(DO) \\", file=out_header)
+
+        # The TCPWM counter number encodes the group in the bits above the 8-bit
+        # counter in group index.
+        lines = [f"DO({idx}, {cnt >> 8}, {cnt})" for idx, cnt in enumerate(self._tcpwm0_counters)]
+        macro_body = " \\\n".join(lines)
+        print(macro_body, file=out_header)
+
+        print(file=out_header)
+
     def print_af_header(self, out_af_header):
         self.print_scb_defines(out_af_header)
+        self.print_tcpwm_defines(out_af_header)
 
     # Add additional header file for AF defines and constants
     def extra_args(self, parser):
