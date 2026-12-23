@@ -267,4 +267,10 @@ config MICROPY_ROM_TEXT_COMPRESSION
 
 endmenu # MicroPython Options
 
+# Zephyr enables this only for fast clocks. But the 32-bit cycle counter overflows before
+# MICROPY_PY_TIME_TICKS_PERIOD for any clock above 4MHz, which breaks time.ticks_us().
+config CORTEX_M_SYSTICK_64BIT_CYCLE_COUNTER
+	default y
+	depends on CORTEX_M_SYSTICK
+
 source "Kconfig.zephyr"

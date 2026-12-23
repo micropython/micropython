@@ -23,7 +23,13 @@ void mp_hal_init(void);
 void mp_hal_wait_event(bool exit_on_event, struct k_sem *sem, uint32_t timeout_ms);
 
 static inline mp_uint_t mp_hal_ticks_us(void) {
-    return k_cyc_to_ns_floor64(k_cycle_get_32()) / 1000;
+    #ifdef CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER
+    // The 32-bit cycle counter overflows before MICROPY_PY_TIME_TICKS_PERIOD, eg after 28
+    // seconds at 150MHz, which would make ticks_us() jump back to 0.
+    return k_cyc_to_us_floor64(k_cycle_get_64());
+    #else
+    return k_cyc_to_us_floor64(k_cycle_get_32());
+    #endif
 }
 
 static inline mp_uint_t mp_hal_ticks_ms(void) {
