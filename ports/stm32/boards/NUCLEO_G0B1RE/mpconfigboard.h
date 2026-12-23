@@ -77,10 +77,10 @@
 #define MICROPY_HW_SPI2_MOSI        (pin_B15)
 
 // CAN buses
-// #define MICROPY_HW_CAN1_TX          (pin_A12)
-// #define MICROPY_HW_CAN1_RX          (pin_A11)
-// #define MICROPY_HW_CAN2_TX          (pin_C2)
-// #define MICROPY_HW_CAN2_RX          (pin_C3)
+#define MICROPY_HW_CAN1_TX          (pin_D1) // D1, B9, A12 (A12 is also USB)
+#define MICROPY_HW_CAN1_RX          (pin_D0) // D0, B8, A11 (A11 is also USB)
+#define MICROPY_HW_CAN2_TX          (pin_C3)
+#define MICROPY_HW_CAN2_RX          (pin_C2)
 
 // USRSW is pulled low. Pressing the button makes the input go high.
 #define MICROPY_HW_USRSW_PIN        (pin_C13)
