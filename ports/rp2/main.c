@@ -280,6 +280,9 @@ int main(int argc, char **argv) {
         machine_i2s_deinit_all();
         #endif
         rp2_dma_deinit();
+        #if MICROPY_PY_MACHINE_PIOSPI
+        machine_pio_spi_deinit_all();
+        #endif
         rp2_pio_deinit();
         #if PICO_RP2350
         rp2_hstx_deinit();
