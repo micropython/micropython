@@ -165,6 +165,25 @@ static struct bt_conn_cb mp_bt_zephyr_conn_callbacks = {
     .disconnected = mp_bt_zephyr_disconnected,
 };
 
+static void mp_bt_zephyr_att_mtu_updated(struct bt_conn *conn, uint16_t tx, uint16_t rx) {
+    if (!mp_bluetooth_is_active()) {
+        return;
+    }
+    for (mp_bt_zephyr_conn_t *connection = MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections; connection != NULL; connection = connection->next) {
+        if (connection->conn == conn) {
+            struct bt_conn_info info;
+            bt_conn_get_info(conn, &info);
+            mp_bluetooth_gatts_on_mtu_exchanged(info.id, MIN(tx, rx));
+            return;
+        }
+    }
+    // Zephyr also reports the default MTU, before the connected callback.  This is not an exchange.
+}
+
+static struct bt_gatt_cb mp_bt_zephyr_gatt_callbacks = {
+    .att_mtu_updated = mp_bt_zephyr_att_mtu_updated,
+};
+
 static mp_bt_zephyr_conn_t *mp_bt_zephyr_find_connection(uint8_t conn_handle) {
     struct bt_conn_info info;
     for (mp_bt_zephyr_conn_t *connection = MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections; connection != NULL; connection = connection->next) {
@@ -378,6 +397,8 @@ int mp_bluetooth_init(void) {
             #endif
             return bt_err_to_errno(ret);
         }
+
+        bt_gatt_cb_register(&mp_bt_zephyr_gatt_callbacks);
     }
 
     mp_bluetooth_zephyr_ble_state = MP_BLUETOOTH_ZEPHYR_BLE_STATE_ACTIVE;
