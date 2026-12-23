@@ -75,6 +75,11 @@ mp_obj_t mp_seq_extract_slice(const mp_obj_t *seq, mp_bound_slice_t *indexes) {
             start += step;
         }
     } else {
+        // A step past stop gives the same result as one that reaches it, and
+        // stops start + step from overflowing.
+        if (step > stop - start) {
+            step = stop - start;
+        }
         while (start < stop) {
             mp_obj_list_append(res, seq[start]);
             start += step;
