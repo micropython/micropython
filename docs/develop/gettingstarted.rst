@@ -248,7 +248,6 @@ The plugin doesn't work:
  * If the necessary files for plugin development are not installed.
    In Debian trixie, for instance, the files to build plugins for ``gcc`` are in ``gcc-14-plugin-dev``,
    and the files to build plugins for ``riscv64-unknown-elf-gcc`` are in ``gcc-14-plugin-dev-riscv64-linux-gnu``.
-   In msys, the package ``mingw-w64-x86_64-gcc-plugin`` enables the plugin for 64-bit builds.
 
 Building the documentation
 --------------------------
