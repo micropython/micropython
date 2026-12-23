@@ -58,3 +58,31 @@ try:
     print([] < {})
 except TypeError:
     print("TypeError")
+
+
+class A:
+    def __init__(self, val):
+        self.val = val
+
+    def __lt__(self, other):
+        print("A lt", self.val, other.val)
+        return self.val < other.val
+
+
+print([A(0)] < [A(1)])
+print([A(1)] < [A(0)])
+print([A(0)] < [A(0)])
+a0 = A(0)
+print([a0] == [a0])
+print([a0] < [a0, A(1)])
+print([a0, A(1)] < [a0])
+
+try:
+    print([A(0)] <= [A(1)])
+except TypeError:
+    print("TypeError")
+
+try:
+    print([A(0)] >= [A(1)])
+except TypeError:
+    print("TypeError")
