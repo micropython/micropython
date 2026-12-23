@@ -4,6 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/ {
+	chosen {
+		/* Use USB CDC ACM as the console. */
+		zephyr,console = &cdc_acm_uart0;
+	};
+};
+
 /* Delete the defined partitions and create bigger one for storage. */
 /delete-node/ &slot1_partition;
 /delete-node/ &storage_partition;
@@ -15,5 +22,12 @@
 			label = "storage";
 			reg = <0x00070000 DT_SIZE_K(424)>;
 		};
+	};
+};
+
+&zephyr_udc0 {
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+		hw-flow-control;
 	};
 };
