@@ -148,6 +148,14 @@ static mp_obj_t mp_machine_i2c_target_make_new(const mp_obj_type_t *type, size_t
 
     const struct device *dev = zephyr_device_find(args[ARG_id].u_obj);
 
+    // deferred-init
+    if (!device_is_ready(dev)) {
+        int ret = device_init(dev);
+        if (ret < 0) {
+            mp_raise_msg_varg(&mp_type_RuntimeError, MP_ERROR_TEXT("couldn't initialize I2C: %d"), ret);
+        }
+    }
+
     machine_i2c_target_obj_t *self = &machine_i2c_target_obj[0];
     if (!(self->dev == NULL || self->dev == dev)) {
         mp_raise_ValueError(MP_ERROR_TEXT("only one I2CTarget supported"));
