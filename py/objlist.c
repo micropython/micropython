@@ -187,10 +187,15 @@ static mp_obj_t list_subscr(mp_obj_t self_in, mp_obj_t index, mp_obj_t value) {
         mp_int_t len_adj = value_len - (slice.stop - slice.start);
         if (len_adj > 0) {
             if (self->len + len_adj > self->alloc) {
+                mp_obj_t *old_items = self->items;
                 // TODO: Might optimize memory copies here by checking if block can
                 // be grown inplace or not
                 self->items = m_renew(mp_obj_t, self->items, self->alloc, self->len + len_adj);
                 self->alloc = self->len + len_adj;
+                // m_renew may have moved self->items, and value may be this list
+                if (value_items == old_items) {
+                    value_items = self->items;
+                }
             }
             mp_seq_replace_slice_grow_inplace(self->items, self->len,
                 slice.start, slice.stop, value_items, value_len, len_adj, sizeof(*self->items));
