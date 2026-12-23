@@ -57,6 +57,9 @@
 // Maximum number of indications waiting for an acknowledgement.
 #define MP_BLUETOOTH_ZEPHYR_MAX_INDICATIONS         (4)
 
+// Maximum time to wait for the connections to close when deactivating BLE.
+#define MP_BLUETOOTH_ZEPHYR_DISCONNECT_TIMEOUT_MS   (2000)
+
 /* This masks Permission bits from GATT API */
 #define GATT_PERM_MASK  (BT_GATT_PERM_READ | \
     BT_GATT_PERM_READ_AUTHEN | \
@@ -143,7 +146,7 @@ static struct bt_gatt_indicate_params mp_bt_zephyr_indicate_params[MP_BLUETOOTH_
 
 static mp_bt_zephyr_conn_t *mp_bt_zephyr_find_connection(uint8_t conn_handle);
 static void mp_bt_zephyr_insert_connection(mp_bt_zephyr_conn_t *connection);
-static void mp_bt_zephyr_remove_connection(uint8_t conn_handle);
+static bool mp_bt_zephyr_remove_connection(struct bt_conn *conn);
 static void mp_bt_zephyr_connected(struct bt_conn *connected, uint8_t err);
 static void mp_bt_zephyr_disconnected(struct bt_conn *disconn, uint8_t reason);
 static struct bt_uuid *create_zephyr_uuid(const mp_obj_bluetooth_uuid_t *uuid);
@@ -180,29 +183,31 @@ static void mp_bt_zephyr_insert_connection(mp_bt_zephyr_conn_t *connection) {
     MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections = connection;
 }
 
-static void mp_bt_zephyr_remove_connection(uint8_t conn_handle) {
-    struct bt_conn_info info;
-    mp_bt_zephyr_conn_t *prev = NULL;
-    for (mp_bt_zephyr_conn_t *connection = MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections; connection != NULL; connection = connection->next) {
-        if (connection->conn) {
-            bt_conn_get_info(connection->conn, &info);
-            if (info.id == conn_handle) {
-                // unlink this item and the gc will eventually collect it
-                if (prev != NULL) {
-                    prev->next = connection->next;
-                } else {
-                    // move the start pointer
-                    MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections = connection->next;
-                }
-                break;
-            } else {
-                prev = connection;
-            }
+// Returns false if the connection is not known.
+static bool mp_bt_zephyr_remove_connection(struct bt_conn *conn) {
+    if (MP_STATE_PORT(bluetooth_zephyr_root_pointers) == NULL) {
+        return false;
+    }
+    mp_bt_zephyr_conn_t **link = &MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections;
+    for (; *link != NULL; link = &(*link)->next) {
+        if ((*link)->conn == conn) {
+            // unlink this item and the gc will eventually collect it
+            *link = (*link)->next;
+            return true;
         }
     }
+    return false;
 }
 
 static void mp_bt_zephyr_connected(struct bt_conn *conn, uint8_t err) {
+    if (!mp_bluetooth_is_active() || (!err && mp_bt_zephyr_next_conn == NULL)) {
+        // BLE was deactivated, or the services were registered again, in the meantime.
+        if (!err) {
+            bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+        }
+        return;
+    }
+
     struct bt_conn_info info;
     bt_conn_get_info(conn, &info);
 
@@ -213,8 +218,10 @@ static void mp_bt_zephyr_connected(struct bt_conn *conn, uint8_t err) {
     } else {
         DEBUG_printf("Central connected with id %d\n", info.id);
         mp_bt_zephyr_next_conn->conn = bt_conn_ref(conn);
-        mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_CONNECT, info.id, info.le.dst->type, info.le.dst->a.val);
+        // Insert it first, the IRQ handler may use the connection or deactivate BLE.
         mp_bt_zephyr_insert_connection(mp_bt_zephyr_next_conn);
+        mp_bt_zephyr_next_conn = NULL;
+        mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_CONNECT, info.id, info.le.dst->type, info.le.dst->a.val);
     }
 }
 
@@ -222,9 +229,40 @@ static void mp_bt_zephyr_disconnected(struct bt_conn *conn, uint8_t reason) {
     struct bt_conn_info info;
     bt_conn_get_info(conn, &info);
     DEBUG_printf("Central disconnected (id %d reason %u)\n", info.id, reason);
+    if (!mp_bt_zephyr_remove_connection(conn)) {
+        // Not referenced, see mp_bt_zephyr_connected() and mp_bt_zephyr_disconnect_all().
+        return;
+    }
     bt_conn_unref(conn);
-    mp_bt_zephyr_remove_connection(info.id);
+    if (!mp_bluetooth_is_active()) {
+        // Disconnected by mp_bluetooth_deinit().
+        return;
+    }
     mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_DISCONNECT, info.id, info.le.dst->type, info.le.dst->a.val);
+}
+
+// Close all connections and wait until they are closed.
+static void mp_bt_zephyr_disconnect_all(void) {
+    mp_bluetooth_zephyr_root_pointers_t *root = MP_STATE_PORT(bluetooth_zephyr_root_pointers);
+
+    for (mp_bt_zephyr_conn_t *connection = root->connections; connection != NULL; connection = connection->next) {
+        bt_conn_disconnect(connection->conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+    }
+
+    // Don't use mp_hal_delay_ms(): it may raise, but this is also called by a soft reset.
+    uint32_t t0 = mp_hal_ticks_ms();
+    while (root->connections != NULL && mp_hal_ticks_ms() - t0 < MP_BLUETOOTH_ZEPHYR_DISCONNECT_TIMEOUT_MS) {
+        MP_THREAD_GIL_EXIT();
+        k_msleep(5);
+        MP_THREAD_GIL_ENTER();
+    }
+
+    // Timeout: Give up the remaining connections, Zephyr closes them later.
+    while (root->connections != NULL) {
+        struct bt_conn *conn = root->connections->conn;
+        root->connections = root->connections->next;
+        bt_conn_unref(conn);
+    }
 }
 
 static int bt_err_to_errno(int err) {
@@ -358,13 +396,6 @@ int mp_bluetooth_deinit(void) {
 
     mp_bluetooth_gap_advertise_stop();
 
-    #if CONFIG_BT_GATT_DYNAMIC_DB
-    for (size_t i = 0; i < MP_STATE_PORT(bluetooth_zephyr_root_pointers)->n_services; ++i) {
-        bt_gatt_service_unregister(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->services[i]);
-        MP_STATE_PORT(bluetooth_zephyr_root_pointers)->services[i] = NULL;
-    }
-    #endif
-
     #if MICROPY_PY_BLUETOOTH_ENABLE_CENTRAL_MODE
     mp_bluetooth_gap_scan_stop();
     bt_le_scan_cb_unregister(&mp_bluetooth_zephyr_gap_scan_cb_struct);
@@ -373,6 +404,17 @@ int mp_bluetooth_deinit(void) {
     // There is no way to turn off the BT stack in Zephyr, so just set the
     // state as suspended so it can be correctly reactivated later.
     mp_bluetooth_zephyr_ble_state = MP_BLUETOOTH_ZEPHYR_BLE_STATE_SUSPENDED;
+
+    // The callbacks access the root pointers, so close the connections before
+    // the root pointers are cleared.
+    mp_bt_zephyr_disconnect_all();
+
+    #if CONFIG_BT_GATT_DYNAMIC_DB
+    for (size_t i = 0; i < MP_STATE_PORT(bluetooth_zephyr_root_pointers)->n_services; ++i) {
+        bt_gatt_service_unregister(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->services[i]);
+        MP_STATE_PORT(bluetooth_zephyr_root_pointers)->services[i] = NULL;
+    }
+    #endif
 
     MP_STATE_PORT(bluetooth_zephyr_root_pointers) = NULL;
     mp_bt_zephyr_next_conn = NULL;
@@ -497,7 +539,6 @@ int mp_bluetooth_gatts_register_service_begin(bool append) {
 
     // Reset the gatt characteristic value db.
     mp_bluetooth_gatts_db_reset(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db);
-    MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections = NULL;
     MP_STATE_PORT(bluetooth_zephyr_root_pointers)->objs_list = mp_obj_new_list(0, NULL);
     mp_bt_zephyr_next_conn = NULL;
 
