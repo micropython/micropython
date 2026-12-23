@@ -39,6 +39,10 @@
 #include <zephyr/bluetooth/gatt.h>
 #include "extmod/modbluetooth.h"
 
+#if defined(CONFIG_BT_STM32_IPM_FW_CHECK_STRICT)
+#include "shci.h"
+#endif
+
 #define DEBUG_printf(...) // printk("BLE: " __VA_ARGS__)
 
 #define BLE_HCI_SCAN_ITVL_MIN 0x10
@@ -220,6 +224,33 @@ static int bt_err_to_errno(int err) {
     return -err;
 }
 
+#if defined(CONFIG_BT_STM32_IPM_FW_CHECK_STRICT)
+// On STM32WB the Bluetooth controller runs on CPU2 and has its own firmware.
+// Zephyr refuses to start Bluetooth if this firmware doesn't have the expected
+// version, but only reports it in the log.  Raise a descriptive exception instead.
+static void check_stm32wb_wireless_fw(int err) {
+    WirelessFwInfo_t info;
+    if (SHCI_GetWirelessFwInfo(&info) != SHCI_Success) {
+        return;
+    }
+    uint32_t found = info.VersionMajor << 16 | info.VersionMinor << 8 | info.VersionSub;
+    uint32_t expected = CONFIG_BT_FW_EXPECTED_VERSION_MAJOR << 16
+        | CONFIG_BT_FW_EXPECTED_VERSION_MINOR << 8 | CONFIG_BT_FW_EXPECTED_VERSION_SUB;
+    if (found == expected) {
+        return;
+    }
+    vstr_t vstr;
+    vstr_init(&vstr, 80);
+    vstr_printf(&vstr, "CPU2 Bluetooth firmware v%u.%u.%u too %s, requires v%u.%u.%u",
+        info.VersionMajor, info.VersionMinor, info.VersionSub,
+        found < expected ? "old" : "new",
+        CONFIG_BT_FW_EXPECTED_VERSION_MAJOR, CONFIG_BT_FW_EXPECTED_VERSION_MINOR,
+        CONFIG_BT_FW_EXPECTED_VERSION_SUB);
+    mp_obj_t args[2] = { MP_OBJ_NEW_SMALL_INT(err), mp_obj_new_str_from_vstr(&vstr) };
+    nlr_raise(mp_obj_new_exception_args(&mp_type_OSError, 2, args));
+}
+#endif
+
 // modbluetooth (and the layers above it) work in BE for addresses, Zephyr works in LE.
 static void reverse_addr_byte_order(uint8_t *addr_out, const bt_addr_le_t *addr_in) {
     for (int i = 0; i < 6; ++i) {
@@ -294,6 +325,11 @@ int mp_bluetooth_init(void) {
         // bt_enable can only be called once.
         int ret = bt_enable(NULL);
         if (ret) {
+            #if defined(CONFIG_BT_STM32_IPM_FW_CHECK_STRICT)
+            if (ret == -ENODEV) {
+                check_stm32wb_wireless_fw(bt_err_to_errno(ret));
+            }
+            #endif
             return bt_err_to_errno(ret);
         }
     }
