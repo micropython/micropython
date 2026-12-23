@@ -124,11 +124,16 @@ static void array_extend_impl(mp_obj_array_t *array, mp_obj_t arg, char typecode
     mp_obj_t item;
     size_t i = 0;
     while ((item = mp_iternext(iterable)) != MP_OBJ_STOP_ITERATION) {
-        if (len == 0) {
+        if (len == 0 || i >= len) {
             array_append(MP_OBJ_FROM_PTR(array), item);
+            i++;
         } else {
             mp_binary_set_val_array(typecode, array->items, i++, item);
         }
+    }
+    if (len != 0 && i < len) {
+        array->free += len - i;
+        array->len = i;
     }
 }
 
@@ -154,7 +159,7 @@ static mp_obj_t array_construct(char typecode, mp_obj_t initializer) {
     size_t len;
     // Try to create array of exact len if initializer len is known
     mp_obj_t len_in = mp_obj_len_maybe(initializer);
-    if (len_in == MP_OBJ_NULL) {
+    if (len_in == MP_OBJ_NULL || !mp_obj_is_small_int(len_in) || MP_OBJ_SMALL_INT_VALUE(len_in) < 0) {
         len = 0;
     } else {
         len = MP_OBJ_SMALL_INT_VALUE(len_in);
