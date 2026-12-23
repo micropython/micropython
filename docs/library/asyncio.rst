@@ -112,6 +112,107 @@ class Task
     ignore this exception.  Cleanup code may be run by trapping it, or via
     ``try ... finally``.
 
+class TaskGroup
+---------------
+
+A TaskGroup is an asynchronous context manager for managing groups of tasks.
+It has been ported to MicroPython from CPython 3.11's
+`asyncio.taskgroup <https://docs.python.org/3.11/library/asyncio-task.html#task-groups>`_
+implementation.
+
+.. note::
+    For more context, see Nathaniel J. Smith's `essay on Structured Concurrency
+    <https://vorpus.org/blog/notes-on-structured-concurrency-or-go-statement-considered-harmful/>`_
+    for an introduction why to use taskgroups instead of "naked" tasks.
+
+    His "nursery" objects are called "taskgroup" in asyncio; the
+    equivalent of a "go statement" is `Loop.create_task`.
+
+.. class:: TaskGroup()
+
+    An asynchronous context manager holding a group of tasks. Tasks can be
+    added to the group using `TaskGroup.create_task`. All tasks are awaited when
+    the context manager exits.
+
+    If a task belonging to the group fails, the remaining tasks in the
+    group are cancelled with an :exc:`asyncio.CancelledError` exception.
+    (This also holds for the code within the context manager's block.)
+    No further tasks can then be added to the group.
+
+    When there is no exception, leaving the context manager waits for
+    the taskgroup's member tasks to end before proceeding. It does not
+    cancel these tasks and does not prevent the creation of new tasks.
+
+.. method:: TaskGroup.create_task(coroutine)
+
+    Create a subtask that executes *coroutine* as part of this taskgroup.
+
+    Returns the new task.
+
+.. method:: TaskGroup.cancel()
+
+    Stop the taskgroup, i.e. cancel all its tasks.
+
+    This method is equivalent to cancelling the task responsible for the
+    taskgroup's ``async with ...`` body, *if* execution didn't already
+    progress past it.
+
+    It has been back-ported from
+    `CPython 3.15 <https://docs.python.org/3/library/asyncio-task.html#asyncio.TaskGroup.cancel>`_.
+
+.. exception:: CancelledError
+
+    The operation has been cancelled.
+
+    This exception can be caught to perform custom operations when asyncio
+    Tasks are cancelled. In almost all situations the exception must be
+    re-raised.
+
+    This is a subclass of ``BaseException``.
+
+.. exception:: ExceptionGroup
+
+    If multiple subtasks raise exceptions in parallel, it's unclear which
+    of them should be propagated. Thus an `ExceptionGroup` exception
+    collects them and is raised instead.
+
+    .. admonition:: Difference to CPython
+       :class: attention
+
+       In CPython ``ExceptionGroup`` is a built-in exception, but in
+       MicroPython it is part of the asyncio module.
+
+       MicroPython does not support CPython 3.11's ``except*`` syntax for
+       handling exception groups automatically.
+
+       For this reason, MicroPython does not wraps singular exceptions in
+       ``ExceptionGroup`` instances (CPython does).
+
+       CPython supports multiple inheritance, so ``ExceptionGroup`` inherits
+       from both `Exception` and `BaseExceptionGroup`. In MicroPython,
+       ``ExceptionGroup`` only inherits from `Exception`
+
+.. method:: ExceptionGroup.split(typ)
+
+    This method can be used to filter the exceptions within an exception group.
+    It returns two lists: the first contains those sub-exceptions which
+    match *typ*, the second those which do not.
+
+    *typ* can be an exception class, a list of exception classes, or a
+    callable that returns ``True`` if the exception passed to it should be
+    returned in the first list.
+
+.. exception:: BaseExceptionGroup
+
+    Like `ExceptionGroup`, but used if one of the sub-exceptions is not a
+    subclass of `Exception`.
+
+    .. admonition:: Difference to CPython
+       :class: attention
+
+       In CPython ``BaseExceptionGroup`` is a built-in exception, but in
+       MicroPython it is part of the asyncio module.
+
 class Event
 -----------
 
@@ -283,9 +384,13 @@ TCP stream connections
 
 .. function:: start_server(callback, /, host, port, backlog=5, ssl=None)
 
-    Start a TCP server on the given *host* and *port*.  The *callback* will be
-    called with incoming, accepted connections, and be passed 2 arguments: reader
-    and writer streams for the connection.
+    Start a TCP server on the given *host* and *port*.  For each incoming,
+    accepted connection, *callback* will be called in a new task with
+    2 arguments: reader and writer streams for the connection.
+
+    This function does **not** co-operate well with taskgroups.
+    If you use them, you should use a function like ``run_server``
+    (supplied in ``examples/run_server.py``) instead.
 
     If *ssl* is a `ssl.SSLContext` object, this context is used to create the transport.
 
@@ -299,6 +404,9 @@ TCP stream connections
     both a reader and a writer, and both ``StreamReader`` and ``StreamWriter`` alias to
     this class.
 
+    This class should be used as an async context manager. Leaving the context
+    will close the connection.
+
 .. method:: Stream.get_extra_info(v, /)
 
     Get extra information about the stream, given by *v*.  The valid values for *v* are:
@@ -307,6 +415,12 @@ TCP stream connections
 .. method:: Stream.close()
 
     Close the stream.
+
+    Depending on the stream's concrete implementation, this call may do
+    nothing. You should call the `wait_closed` coroutine immediately
+    afterwards.
+
+    Streams are closed implicitly when used as an async context manager.
 
 .. method:: Stream.wait_closed()
 
@@ -393,6 +507,9 @@ Event Loop
 .. method:: Loop.create_task(coro, /)
 
     Create a task from the given *coro* and return the new `Task` object.
+
+    .. warning:: Due to MicroPython internal limitations,
+       this function can't be used at the same time as TaskGroups.
 
 .. method:: Loop.run_forever()
 
