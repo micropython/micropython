@@ -1,0 +1,24 @@
+# Most settings are in sdkconfig.p4_wifi_common.
+
+# 32 MiB flash, the standard partition table gives the remaining space to VFS.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=n
+CONFIG_ESPTOOLPY_FLASHSIZE_32MB=y
+
+CONFIG_SLAVE_IDF_TARGET_ESP32C5=y
+
+# The ESP32-C5 is connected to SDIO slot 1 using different pins than the
+# ESP32-P4-Function-EV-Board with the ESP32-C5 module. In order to change
+# them, the dev board must be "none".
+CONFIG_ESP_HOSTED_P4_DEV_BOARD_NONE=y
+
+# Specify the SDIO pins.
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_CMD_SLOT_1=19
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_CLK_SLOT_1=18
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D0_SLOT_1=14
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D1_4BIT_BUS_SLOT_1=15
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D2_4BIT_BUS_SLOT_1=16
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D3_4BIT_BUS_SLOT_1=17
+
+# The ESP32-C5 CHIP_PU is connected to GPIO54 (high: enable, low: reset).
+CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE=54
+CONFIG_ESP_HOSTED_SDIO_RESET_ACTIVE_HIGH=y
