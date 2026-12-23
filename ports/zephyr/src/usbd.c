@@ -177,6 +177,11 @@ static struct usbd_context *mp_usbd_context;
 int mp_usbd_init(void) {
     int err;
 
+    if (mp_usbd_context != NULL) {
+        // Already initialised, USB stays active across a soft reset.
+        return 0;
+    }
+
     mp_usbd_context = mp_usbd_init_device(NULL);
     if (mp_usbd_context == NULL) {
         return -ENODEV;
