@@ -45,7 +45,11 @@ void usb_phy_init(void) {
     static const usb_phy_config_t phy_conf = {
         .controller = USB_PHY_CTRL_OTG,
         .otg_mode = USB_OTG_MODE_DEVICE,
+        #if CONFIG_IDF_TARGET_ESP32S31
+        .target = USB_PHY_TARGET_UTMI,
+        #else
         .target = USB_PHY_TARGET_INT,
+        #endif
     };
 
     // Init ESP USB Phy
