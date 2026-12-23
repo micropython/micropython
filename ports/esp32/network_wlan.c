@@ -361,11 +361,11 @@ static mp_obj_t network_wlan_connect(size_t n_args, const mp_obj_t *pos_args, mp
            ARG_client_cert, ARG_private_key, ARG_private_key_password,
            ARG_disable_time_check,
            #endif
-           #if CONFIG_SOC_WIFI_SUPPORT_5G
+           ARG_pmf_req,
+           #endif // MICROPY_PY_NETWORK_WPA_ENTERPRISE
+           #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
            ARG_band_mode,
            #endif
-           ARG_pmf_req
-           #endif // MICROPY_PY_NETWORK_WPA_ENTERPRISE
     };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_, MP_ARG_OBJ, {.u_obj = mp_const_none} },
@@ -388,11 +388,11 @@ static mp_obj_t network_wlan_connect(size_t n_args, const mp_obj_t *pos_args, mp
         { MP_QSTR_private_key_password, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
         { MP_QSTR_disable_time_check, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = false} },
         #endif
-        #if CONFIG_SOC_WIFI_SUPPORT_5G
+        { MP_QSTR_pmf_req, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = false} },
+        #endif // MICROPY_PY_NETWORK_WPA_ENTERPRISE
+        #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
         { MP_QSTR_band_mode, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = WIFI_BAND_MODE_AUTO} },
         #endif
-        { MP_QSTR_pmf_req, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = false} }
-        #endif // MICROPY_PY_NETWORK_WPA_ENTERPRISE
     };
 
     // parse args
@@ -471,13 +471,8 @@ static mp_obj_t network_wlan_connect(size_t n_args, const mp_obj_t *pos_args, mp
 
     esp_exceptions(esp_netif_set_hostname(wlan_sta_obj.netif, mod_network_hostname_data));
 
-    #if MICROPY_PY_NETWORK_WPA_ENTERPRISE
-    // ESP-IDF should always auto connect to 5G if available WIFI_BAND_MODE_AUTO
-    // in an enterprise context, a user may want to explicitly use 2.4 or 5 GHz bands
-    #if CONFIG_SOC_WIFI_SUPPORT_5G
-    int16_t band_mode = (int16_t)args[ARG_band_mode].u_int;
-    esp_exceptions(esp_wifi_set_band_mode(band_mode));
-    #endif
+    #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+    esp_exceptions(esp_wifi_set_band_mode(args[ARG_band_mode].u_int));
     #endif
 
     wifi_sta_reconnects = 0;
@@ -806,6 +801,46 @@ static mp_obj_t network_wlan_isconnected(mp_obj_t self_in) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(network_wlan_isconnected_obj, network_wlan_isconnected);
 
+#if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+
+static mp_obj_t wifi_multiband_select_band_output(wifi_band_mode_t mode, const mp_obj_t *values) {
+    switch (mode) {
+        case WIFI_BAND_MODE_2G_ONLY:
+            return values[0];
+        case WIFI_BAND_MODE_5G_ONLY:
+            return values[1];
+        case WIFI_BAND_MODE_AUTO:
+            if (values[0] == values[1]) {
+                return values[0];
+            }
+            return mp_obj_new_tuple(2, values);
+        default:
+            break;
+    }
+    MP_UNREACHABLE;
+}
+
+static void wifi_multiband_select_band_input(const mp_obj_t value, int *ghz_2g, int *ghz_5g) {
+    assert(ghz_2g && "2.4 GHz value pointer is NULL");
+    assert(ghz_5g && "5 GHz value pointer is NULL");
+
+    if (mp_obj_is_tuple_compatible(value)) {
+        mp_obj_t *args;
+        size_t n_args;
+        mp_obj_tuple_get(value, &n_args, &args);
+        if (n_args == 0 || n_args > 2) {
+            mp_raise_ValueError(NULL);
+        }
+        *ghz_2g = mp_obj_get_int(args[0]);
+        *ghz_5g = n_args > 1 ? mp_obj_get_int(args[1]) : *ghz_2g;
+    } else {
+        *ghz_2g = mp_obj_get_int(value);
+        *ghz_5g = *ghz_2g;
+    }
+}
+
+#endif
+
 static mp_obj_t network_wlan_config(size_t n_args, const mp_obj_t *args, mp_map_t *kwargs) {
     if (n_args != 1 && kwargs->used != 0) {
         mp_raise_TypeError(MP_ERROR_TEXT("either pos or kw args are allowed"));
@@ -819,6 +854,12 @@ static mp_obj_t network_wlan_config(size_t n_args, const mp_obj_t *args, mp_map_
     if (is_wifi) {
         esp_exceptions(esp_wifi_get_config(self->if_id, &cfg));
     }
+    #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+    wifi_band_mode_t band_mode;
+    if (is_wifi) {
+        esp_exceptions(esp_wifi_get_band_mode(&band_mode));
+    }
+    #endif
 
     if (kwargs->used != 0) {
         if (!is_wifi) {
@@ -907,7 +948,18 @@ static mp_obj_t network_wlan_config(size_t n_args, const mp_obj_t *args, mp_map_
                         break;
                     }
                     case MP_QSTR_bandwidth: {
+                        #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+                        int ghz_2g;
+                        int ghz_5g;
+                        wifi_multiband_select_band_input(kwargs->table[i].value, &ghz_2g, &ghz_5g);
+                        wifi_bandwidths_t bandwidths = {
+                            .ghz_2g = ghz_2g,
+                            .ghz_5g = ghz_5g
+                        };
+                        esp_exceptions(esp_wifi_set_bandwidths(self->if_id, &bandwidths));
+                        #else
                         esp_exceptions(esp_wifi_set_bandwidth(self->if_id, mp_obj_get_int(kwargs->table[i].value)));
+                        #endif
                         break;
                     }
                     case MP_QSTR_hostname:
@@ -935,13 +987,30 @@ static mp_obj_t network_wlan_config(size_t n_args, const mp_obj_t *args, mp_map_
                         break;
                     }
                     case MP_QSTR_protocol: {
+                        #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+                        int ghz_2g;
+                        int ghz_5g;
+                        wifi_multiband_select_band_input(kwargs->table[i].value, &ghz_2g, &ghz_5g);
+                        wifi_protocols_t protocols = {
+                            .ghz_2g = ghz_2g,
+                            .ghz_5g = ghz_5g
+                        };
+                        esp_exceptions(esp_wifi_set_protocols(self->if_id, &protocols));
+                        #else
                         esp_exceptions(esp_wifi_set_protocol(self->if_id, mp_obj_get_int(kwargs->table[i].value)));
+                        #endif
                         break;
                     }
                     case MP_QSTR_pm: {
                         esp_exceptions(esp_wifi_set_ps(mp_obj_get_int(kwargs->table[i].value)));
                         break;
                     }
+                    #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+                    case MP_QSTR_band_mode: {
+                        esp_exceptions(esp_wifi_set_band_mode(mp_obj_get_int(kwargs->table[i].value)));
+                        break;
+                    }
+                    #endif
                     default:
                         goto unknown;
                 }
@@ -1009,9 +1078,19 @@ static mp_obj_t network_wlan_config(size_t n_args, const mp_obj_t *args, mp_map_
             break;
         }
         case MP_QSTR_bandwidth: {
+            #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+            wifi_bandwidths_t bandwidths;
+            esp_exceptions(esp_wifi_get_bandwidths(self->if_id, &bandwidths));
+            const mp_obj_t values[2] = {
+                MP_OBJ_NEW_SMALL_INT(bandwidths.ghz_2g),
+                MP_OBJ_NEW_SMALL_INT(bandwidths.ghz_5g)
+            };
+            val = wifi_multiband_select_band_output(band_mode, values);
+            #else
             wifi_bandwidth_t bandwidth;
             esp_exceptions(esp_wifi_get_bandwidth(self->if_id, &bandwidth));
             val = MP_OBJ_NEW_SMALL_INT(bandwidth);
+            #endif
             break;
         }
         case MP_QSTR_ifname: {
@@ -1041,9 +1120,19 @@ static mp_obj_t network_wlan_config(size_t n_args, const mp_obj_t *args, mp_map_
             break;
         }
         case MP_QSTR_protocol: {
+            #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+            wifi_protocols_t protocols;
+            esp_exceptions(esp_wifi_get_protocols(self->if_id, &protocols));
+            const mp_obj_t values[2] = {
+                MP_OBJ_NEW_SMALL_INT(protocols.ghz_2g),
+                MP_OBJ_NEW_SMALL_INT(protocols.ghz_5g)
+            };
+            val = wifi_multiband_select_band_output(band_mode, values);
+            #else
             uint8_t protocol_bitmap;
             esp_exceptions(esp_wifi_get_protocol(self->if_id, &protocol_bitmap));
             val = MP_OBJ_NEW_SMALL_INT(protocol_bitmap);
+            #endif
             break;
         }
         case MP_QSTR_pm: {
@@ -1052,6 +1141,12 @@ static mp_obj_t network_wlan_config(size_t n_args, const mp_obj_t *args, mp_map_
             val = MP_OBJ_NEW_SMALL_INT(ps_type);
             break;
         }
+        #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
+        case MP_QSTR_band_mode: {
+            val = MP_OBJ_NEW_SMALL_INT(band_mode);
+            break;
+        }
+        #endif
         default:
             goto unknown;
     }
@@ -1153,7 +1248,7 @@ static const mp_rom_map_elem_t wlan_if_locals_dict_table[] = {
     { MP_ROM_QSTR(MP_QSTR_BANDWIDTH_160), MP_ROM_INT(WIFI_BW160) },
     { MP_ROM_QSTR(MP_QSTR_BANDWIDTH_80_80), MP_ROM_INT(WIFI_BW80_BW80) },
 
-    #if MICROPY_PY_NETWORK_WPA_ENTERPRISE && CONFIG_SOC_WIFI_SUPPORT_5G
+    #if MICROPY_PY_NETWORK_WLAN_MULTIBAND
     { MP_ROM_QSTR(MP_QSTR_BAND_MODE_AUTO), MP_ROM_INT(WIFI_BAND_MODE_AUTO) },
     { MP_ROM_QSTR(MP_QSTR_BAND_MODE_2G_ONLY), MP_ROM_INT(WIFI_BAND_MODE_2G_ONLY) },
     { MP_ROM_QSTR(MP_QSTR_BAND_MODE_5G_ONLY), MP_ROM_INT(WIFI_BAND_MODE_5G_ONLY) },
