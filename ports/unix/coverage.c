@@ -295,6 +295,19 @@ static mp_obj_t extra_coverage(void) {
         gc_free(p_realloc);
         gc_free(q);
 
+        p = m_renew_with_no_gc_pointers(byte, NULL, 0, 4);
+        mp_printf(&mp_plat_print, "p-bits:%x\n", gc_meta_bits(p));
+        gc_free(p);
+
+        mp_obj_t empty_bytearray = mp_obj_new_bytearray(0, NULL);
+        mp_obj_t append_method[3];
+        mp_load_method(empty_bytearray, MP_QSTR_append, append_method);
+        append_method[2] = MP_OBJ_NEW_SMALL_INT(0);
+        mp_call_method_n_kw(1, 0, append_method);
+        mp_buffer_info_t empty_bytearray_bufinfo;
+        mp_get_buffer_raise(empty_bytearray, &empty_bytearray_bufinfo, MP_BUFFER_READ);
+        mp_printf(&mp_plat_print, "bytearray-bits:%x\n", gc_meta_bits(empty_bytearray_bufinfo.buf));
+
         // calling gc_nbytes with a non-heap pointer
         mp_printf(&mp_plat_print, "%d\n", (int)gc_nbytes(NULL));
 
