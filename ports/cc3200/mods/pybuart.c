@@ -316,16 +316,16 @@ static void pyb_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_print_k
         mp_printf(print, "UART(%u, baudrate=%u, bits=", self->uart_id, self->baudrate);
         switch (self->config & UART_CONFIG_WLEN_MASK) {
         case UART_CONFIG_WLEN_5:
-            mp_print_str(print, "5");
+            mp_putc(print, '5');
             break;
         case UART_CONFIG_WLEN_6:
-            mp_print_str(print, "6");
+            mp_putc(print, '6');
             break;
         case UART_CONFIG_WLEN_7:
-            mp_print_str(print, "7");
+            mp_putc(print, '7');
             break;
         case UART_CONFIG_WLEN_8:
-            mp_print_str(print, "8");
+            mp_putc(print, '8');
             break;
         default:
             break;

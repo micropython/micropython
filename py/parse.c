@@ -480,7 +480,7 @@ void mp_parse_node_print(const mp_print_t *print, mp_parse_node_t pn, size_t ind
         mp_printf(print, "       ");
     }
     for (size_t i = 0; i < indent; i++) {
-        mp_printf(print, " ");
+        mp_putc(print, ' ');
     }
     if (MP_PARSE_NODE_IS_NULL(pn)) {
         mp_printf(print, "NULL\n");
@@ -512,7 +512,7 @@ void mp_parse_node_print(const mp_print_t *print, mp_parse_node_t pn, size_t ind
             mp_printf(print, "literal const(%p)=", obj);
             #endif
             mp_obj_print_helper(print, obj, PRINT_REPR);
-            mp_printf(print, "\n");
+            mp_putc(print, '\n');
         } else {
             size_t n = MP_PARSE_NODE_STRUCT_NUM_NODES(pns);
             #if MICROPY_DEBUG_PARSE_RULE_NAME

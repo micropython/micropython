@@ -153,7 +153,7 @@ void mp_obj_print_exception(const mp_print_t *print, mp_obj_t exc) {
                 // the block name can be NULL if it's unknown
                 qstr block = values[i + 2];
                 if (block == MP_QSTRnull) {
-                    mp_print_str(print, "\n");
+                    mp_putc(print, '\n');
                 } else {
                     mp_printf(print, ", in %q\n", block);
                 }
@@ -161,7 +161,7 @@ void mp_obj_print_exception(const mp_print_t *print, mp_obj_t exc) {
         }
     }
     mp_obj_print_helper(print, exc, PRINT_EXC);
-    mp_print_str(print, "\n");
+    mp_putc(print, '\n');
 }
 
 bool mp_obj_is_true(mp_obj_t arg) {

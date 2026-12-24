@@ -86,7 +86,7 @@ static void dict_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_
     if (MICROPY_PY_COLLECTIONS_ORDEREDDICT && self->base.type != &mp_type_dict && kind != PRINT_JSON) {
         mp_printf(print, "%q(", (qstr)self->base.type->name);
     }
-    mp_print_str(print, "{");
+    mp_putc(print, '{');
     size_t cur = 0;
     mp_map_elem_t *next = NULL;
     while ((next = dict_iter_next(self, &cur)) != NULL) {
@@ -96,18 +96,18 @@ static void dict_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_
         first = false;
         bool add_quote = MICROPY_PY_JSON && kind == PRINT_JSON && !mp_obj_is_str_or_bytes(next->key);
         if (add_quote) {
-            mp_print_str(print, "\"");
+            mp_putc(print, '"');
         }
         mp_obj_print_helper(print, next->key, kind);
         if (add_quote) {
-            mp_print_str(print, "\"");
+            mp_putc(print, '\"');
         }
         mp_print_str(print, key_separator);
         mp_obj_print_helper(print, next->value, kind);
     }
-    mp_print_str(print, "}");
+    mp_putc(print, '}');
     if (MICROPY_PY_COLLECTIONS_ORDEREDDICT && self->base.type != &mp_type_dict && kind != PRINT_JSON) {
-        mp_print_str(print, ")");
+        mp_putc(print, ')');
     }
 }
 

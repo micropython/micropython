@@ -61,7 +61,7 @@ static void mp_help_print_info_about_object(mp_obj_t name_o, mp_obj_t value) {
     mp_obj_print(name_o, PRINT_STR);
     mp_print_str(MP_PYTHON_PRINTER, " -- ");
     mp_obj_print(value, PRINT_STR);
-    mp_print_str(MP_PYTHON_PRINTER, "\n");
+    mp_putc(MP_PYTHON_PRINTER, '\n');
 }
 
 #if MICROPY_PY_BUILTINS_HELP_MODULES
@@ -118,10 +118,10 @@ static void mp_help_print_modules(void) {
                 gap += MICROPY_PY_BUILTINS_HELP_COLUMN_WIDTH;
             }
             while (gap--) {
-                mp_print_str(MP_PYTHON_PRINTER, " ");
+                mp_putc(MP_PYTHON_PRINTER, ' ');
             }
         }
-        mp_print_str(MP_PYTHON_PRINTER, "\n");
+        mp_putc(MP_PYTHON_PRINTER, '\n');
     }
 
     #if MICROPY_ENABLE_EXTERNAL_IMPORT

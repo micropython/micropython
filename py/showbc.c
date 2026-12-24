@@ -108,11 +108,11 @@ void mp_bytecode_print(const mp_print_t *print, const mp_raw_code_t *rc, size_t 
         (unsigned)prelude_size, (unsigned)(fun_data_len - prelude_size));
     for (size_t i = 0; i < fun_data_len; i++) {
         if (i > 0 && i % 16 == 0) {
-            mp_printf(print, "\n");
+            mp_putc(print, '\n');
         }
         mp_printf(print, " %02x", ip_start[i]);
     }
-    mp_printf(print, "\n");
+    mp_putc(print, '\n');
 
     // bytecode prelude: arg names (as qstr objects)
     mp_printf(print, "arg names:");
@@ -127,7 +127,7 @@ void mp_bytecode_print(const mp_print_t *print, const mp_raw_code_t *rc, size_t 
         }
         mp_printf(print, " %q", qst);
     }
-    mp_printf(print, "\n");
+    mp_putc(print, '\n');
 
     mp_printf(print, "(N_STATE %u)\n", (unsigned)n_state);
     mp_printf(print, "(N_EXC_STACK %u)\n", (unsigned)n_exc_stack);
@@ -551,7 +551,7 @@ void mp_bytecode_print2(const mp_print_t *print, const byte *ip, size_t len, mp_
     while (ip < ip_start + len) {
         mp_printf(print, "%02u ", (uint)(ip - ip_start));
         ip = mp_bytecode_print_str(print, ip_start, ip, child_table, cm);
-        mp_printf(print, "\n");
+        mp_putc(print, '\n');
     }
 }
 
