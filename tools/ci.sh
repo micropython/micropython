@@ -1265,6 +1265,18 @@ function ci_windows_build {
     make ${MAKEOPTS} -C ports/windows CROSS_COMPILE=x86_64-w64-mingw32- BUILD=build-standard-w64
 }
 
+function ci_windows_ucrt_setup {
+    sudo apt-get update
+    sudo apt-get install gcc-mingw-w64-ucrt64 g++-mingw-w64-ucrt64
+    _ci_gcc_plugin_verify x86_64-w64-mingw32ucrt-gcc
+}
+
+function ci_windows_ucrt_build {
+    make ${MAKEOPTS} -C mpy-cross
+    make ${MAKEOPTS} -C ports/windows submodules
+    make ${MAKEOPTS} -C ports/windows CROSS_COMPILE=x86_64-w64-mingw32ucrt- BUILD=build-standard-w64-ucrt
+}
+
 ########################################################################################
 # ports/zephyr
 

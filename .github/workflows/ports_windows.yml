@@ -98,9 +98,15 @@ jobs:
           - sys: mingw32
             env: i686
             plugin:  ""
+            cross: ""
           - sys: mingw64
             env: x86_64
-            plugin: "mingw-w64-x86_64-gcc-plugin"
+            plugin: ""
+            cross: ""
+          - sys: ucrt64
+            env: ucrt-x86_64
+            plugin: "mingw-w64-ucrt-x86_64-gcc-plugin"
+            variant: standard
     runs-on: windows-latest
     env:
       CHERE_INVOKING: enabled_from_arguments
