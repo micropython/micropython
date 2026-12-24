@@ -1310,9 +1310,15 @@ class RawCodeNative(RawCode):
             "// frozen native code for file %s, scope %s"
             % (self.qstr_table[0].str, self.escaped_name)
         )
+        # The RISC-V assembler does not apply 2-byte alignment in code sections, so pad the
+        # data to an even size to keep the function that follows aligned.
+        fun_data_size = len(self.fun_data)
+        if MP_NATIVE_ARCH_RV32IMC <= config.native_arch <= MP_NATIVE_ARCH_RV64IMC:
+            fun_data_size += fun_data_size & 1
+
         print(
             "static const byte fun_data_%s[%u] %s = {"
-            % (self.escaped_name, len(self.fun_data), self.fun_data_attributes)
+            % (self.escaped_name, fun_data_size, self.fun_data_attributes)
         )
 
         i_top = len(self.fun_data)
