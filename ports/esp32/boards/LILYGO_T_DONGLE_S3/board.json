@@ -1,0 +1,23 @@
+{
+    "deploy": [
+        "../deploy_nativeusb.md"
+    ],
+    "deploy_options": {
+        "flash_offset": "0"
+    },
+    "docs": "",
+    "features": [
+        "BLE",
+        "Display",
+        "External Flash",
+        "External RAM",
+        "SDCard",
+        "USB",
+        "WiFi"
+    ],
+    "mcu": "esp32s3",
+    "product": "T-Dongle S3",
+    "thumbnail": "",
+    "url": "https://lilygo.cc/products/t-dongle-s3",
+    "vendor": "LilyGo"
+}
