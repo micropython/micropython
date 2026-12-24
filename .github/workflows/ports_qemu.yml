@@ -25,6 +25,7 @@ jobs:
       matrix:
         ci_func:  # names are functions in ci.sh
           - bigendian
+          - microbit
           - sabrelite
           - thumb_softfp
           - thumb_hardfp
