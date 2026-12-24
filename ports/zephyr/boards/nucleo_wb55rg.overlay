@@ -16,11 +16,14 @@
 /delete-node/ &storage_partition;
 &flash0 {
 	partitions {
-		/* Storage slot: 424 KiB placed after slot0_partition. */
+		/*
+		 * Storage slot: 364 KiB placed after slot0_partition.
+		 * It ends at 0x080cb000, where the flash of the wireless coprocessor (CPU2) may start.
+		 */
 		storage_partition: partition@70000 {
 			compatible = "zephyr,mapped-partition";
 			label = "storage";
-			reg = <0x00070000 DT_SIZE_K(424)>;
+			reg = <0x00070000 DT_SIZE_K(364)>;
 		};
 	};
 };
