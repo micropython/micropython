@@ -3041,7 +3041,7 @@ static FRESULT follow_path (    /* FR_OK(0): successful, !=0: error code */
             ns = dp->fn[NSFLAG];
             if (res != FR_OK) {             /* Failed to find the object */
                 if (res == FR_NO_FILE) {    /* Object is not found */
-                    if (FF_FS_RPATH && (ns & NS_DOT)) { /* If dot entry is not exist, stay there */
+                    if (FF_FS_RPATH != 0 && (ns & NS_DOT)) { /* If dot entry is not exist, stay there */
                         if (!(ns & NS_LAST)) continue;  /* Continue to follow if not last segment */
                         dp->fn[NSFLAG] = NS_NONAME;
                         res = FR_OK;
@@ -4644,7 +4644,7 @@ FRESULT f_unlink (
         dj.obj.fs = fs;
         INIT_NAMBUF(fs);
         res = follow_path(&dj, path);       /* Follow the file path */
-        if (FF_FS_RPATH && res == FR_OK && (dj.fn[NSFLAG] & NS_DOT)) {
+        if (FF_FS_RPATH != 0 && res == FR_OK && (dj.fn[NSFLAG] & NS_DOT)) {
             res = FR_INVALID_NAME;          /* Cannot remove dot entry */
         }
 #if FF_FS_LOCK != 0
@@ -4736,7 +4736,7 @@ FRESULT f_mkdir (
         INIT_NAMBUF(fs);
         res = follow_path(&dj, path);           /* Follow the file path */
         if (res == FR_OK) res = FR_EXIST;       /* Name collision? */
-        if (FF_FS_RPATH && res == FR_NO_FILE && (dj.fn[NSFLAG] & NS_DOT)) { /* Invalid name? */
+        if (FF_FS_RPATH != 0 && res == FR_NO_FILE && (dj.fn[NSFLAG] & NS_DOT)) { /* Invalid name? */
             res = FR_INVALID_NAME;
         }
         if (res == FR_NO_FILE) {                /* It is clear to create a new directory */
