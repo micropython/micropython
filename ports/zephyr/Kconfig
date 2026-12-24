@@ -89,6 +89,15 @@ config MICROPY_DYNAMIC_DEVICE_INFOS
 	help
 		Fully live runtime-accessible devicetree for leisurely micropython browsing.
 
+config MICROPY_SPI_STM32_PINCTRL
+	bool
+	default y
+	depends on SPI_STM32 && PINCTRL
+	select PINCTRL_NON_STATIC
+	help
+		Allows machine.SPI to configure its pins again,
+		if they have been used as GPIO in the meantime.
+
 config MICROPY_DYNAMIC_PINCTRL
 	bool "Enable Dynamic Pins"
 	depends on DEVICE_DT_METADATA
