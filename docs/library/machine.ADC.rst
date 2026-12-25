@@ -35,6 +35,10 @@ Constructors
      - *sample_ns* is the sampling time in nanoseconds. The range varies
        between ports and MCUs. Availability: **Alif, MIMXRT, NRF, SAMD, STM32**
 
+     - *bits* sets the ADC's raw bitwidth. The method ADC.read_us() will expand
+       the raw value to 16 bits, using the Taylor expansion The supported value
+       for bits depend on the MCU type.  Availability: **ESP32, MIMXRT, SAMD, STM32**
+
      - *atten* specifies the input attenuation.
        Availability: **ESP32**
 
