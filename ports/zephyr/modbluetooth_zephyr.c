@@ -144,10 +144,11 @@ static mp_bt_zephyr_conn_t *mp_bt_zephyr_next_conn;
 // An entry is free if attr is NULL.
 static struct bt_gatt_indicate_params mp_bt_zephyr_indicate_params[MP_BLUETOOTH_ZEPHYR_MAX_INDICATIONS];
 
-static mp_bt_zephyr_conn_t *mp_bt_zephyr_find_connection(uint8_t conn_handle);
+static mp_bt_zephyr_conn_t *mp_bt_zephyr_find_connection(uint16_t conn_handle);
 static void mp_bt_zephyr_insert_connection(mp_bt_zephyr_conn_t *connection);
 static bool mp_bt_zephyr_remove_connection(struct bt_conn *conn);
 static void mp_bt_zephyr_connected(struct bt_conn *connected, uint8_t err);
+static void reverse_addr_byte_order(uint8_t *addr_out, const bt_addr_le_t *addr_in);
 static void mp_bt_zephyr_disconnected(struct bt_conn *disconn, uint8_t reason);
 static struct bt_uuid *create_zephyr_uuid(const mp_obj_bluetooth_uuid_t *uuid);
 static void gatt_db_add(const struct bt_gatt_attr *pattern, struct bt_gatt_attr *attr, size_t user_data_len);
@@ -171,9 +172,7 @@ static void mp_bt_zephyr_att_mtu_updated(struct bt_conn *conn, uint16_t tx, uint
     }
     for (mp_bt_zephyr_conn_t *connection = MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections; connection != NULL; connection = connection->next) {
         if (connection->conn == conn) {
-            struct bt_conn_info info;
-            bt_conn_get_info(conn, &info);
-            mp_bluetooth_gatts_on_mtu_exchanged(info.id, MIN(tx, rx));
+            mp_bluetooth_gatts_on_mtu_exchanged(bt_conn_index(conn), MIN(tx, rx));
             return;
         }
     }
@@ -184,14 +183,10 @@ static struct bt_gatt_cb mp_bt_zephyr_gatt_callbacks = {
     .att_mtu_updated = mp_bt_zephyr_att_mtu_updated,
 };
 
-static mp_bt_zephyr_conn_t *mp_bt_zephyr_find_connection(uint8_t conn_handle) {
-    struct bt_conn_info info;
+static mp_bt_zephyr_conn_t *mp_bt_zephyr_find_connection(uint16_t conn_handle) {
     for (mp_bt_zephyr_conn_t *connection = MP_STATE_PORT(bluetooth_zephyr_root_pointers)->connections; connection != NULL; connection = connection->next) {
-        if (connection->conn) {
-            bt_conn_get_info(connection->conn, &info);
-            if (info.id == conn_handle) {
-                return connection;
-            }
+        if (connection->conn && bt_conn_index(connection->conn) == conn_handle) {
+            return connection;
         }
     }
     return NULL;
@@ -230,34 +225,39 @@ static void mp_bt_zephyr_connected(struct bt_conn *conn, uint8_t err) {
     struct bt_conn_info info;
     bt_conn_get_info(conn, &info);
 
+    uint8_t addr[6] = {0};
     if (err) {
-        uint8_t addr[6] = {0};
         DEBUG_printf("Connection from central failed (err %u)\n", err);
-        mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_DISCONNECT, info.id, 0xff, addr);
+        mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_DISCONNECT, 0xffff, 0xff, addr);
     } else {
-        DEBUG_printf("Central connected with id %d\n", info.id);
+        DEBUG_printf("Central connected with index %d\n", bt_conn_index(conn));
         mp_bt_zephyr_next_conn->conn = bt_conn_ref(conn);
         // Insert it first, the IRQ handler may use the connection or deactivate BLE.
         mp_bt_zephyr_insert_connection(mp_bt_zephyr_next_conn);
         mp_bt_zephyr_next_conn = NULL;
-        mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_CONNECT, info.id, info.le.dst->type, info.le.dst->a.val);
+        reverse_addr_byte_order(addr, info.le.dst);
+        mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_CONNECT, bt_conn_index(conn), info.le.dst->type, addr);
     }
 }
 
 static void mp_bt_zephyr_disconnected(struct bt_conn *conn, uint8_t reason) {
     struct bt_conn_info info;
     bt_conn_get_info(conn, &info);
-    DEBUG_printf("Central disconnected (id %d reason %u)\n", info.id, reason);
+    uint16_t conn_handle = bt_conn_index(conn);
+    DEBUG_printf("Central disconnected (index %d reason %u)\n", conn_handle, reason);
     if (!mp_bt_zephyr_remove_connection(conn)) {
         // Not referenced, see mp_bt_zephyr_connected() and mp_bt_zephyr_disconnect_all().
         return;
     }
+    uint8_t addr[6];
+    reverse_addr_byte_order(addr, info.le.dst);
+    uint8_t addr_type = info.le.dst->type;
     bt_conn_unref(conn);
     if (!mp_bluetooth_is_active()) {
         // Disconnected by mp_bluetooth_deinit().
         return;
     }
-    mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_DISCONNECT, info.id, info.le.dst->type, info.le.dst->a.val);
+    mp_bluetooth_gap_on_connected_disconnected(MP_BLUETOOTH_IRQ_CENTRAL_DISCONNECT, conn_handle, addr_type, addr);
 }
 
 // Close all connections and wait until they are closed.
@@ -599,10 +599,9 @@ int mp_bluetooth_gatts_register_service(mp_obj_bluetooth_uuid_t *service_uuid, m
     size_t handle_index = 0;
     size_t descriptor_index = 0;
     size_t attr_index = 0;
-    // bitfield of the handles we should ignore, should be more than enough for most applications
-    uint64_t attrs_to_ignore = 0;
-    uint64_t attrs_are_chrs = 0;
-    uint64_t chr_has_ccc = 0;
+    // bitfields of the attributes, should be more than enough for most applications
+    uint64_t attrs_are_chrs = 0; // characteristic declarations
+    uint64_t attrs_are_cccs = 0; // CCC descriptors which are added below
 
     add_service(create_zephyr_uuid(service_uuid), &svc_attributes[attr_index]);
     attr_index += 1;
@@ -631,13 +630,8 @@ int mp_bluetooth_gatts_register_service(mp_obj_bluetooth_uuid_t *service_uuid, m
         add_characteristic(&add_char, &svc_attributes[attr_index], &svc_attributes[attr_index + 1]);
 
         struct bt_gatt_attr *curr_char = &svc_attributes[attr_index];
-        attrs_are_chrs |= (1 << attr_index);
-        if (characteristic_flags[i] & (MP_BLUETOOTH_CHARACTERISTIC_FLAG_NOTIFY | MP_BLUETOOTH_CHARACTERISTIC_FLAG_INDICATE)) {
-            chr_has_ccc |= (1 << attr_index);
-        }
-        attr_index += 1;
-        attrs_to_ignore |= (1 << attr_index);   // ignore the value handle
-        attr_index += 1;
+        attrs_are_chrs |= (uint64_t)1 << attr_index;
+        attr_index += 2; // declaration and value
 
         if (num_descriptors[i] > 0) {
             for (size_t j = 0; j < num_descriptors[i]; ++j) {
@@ -670,7 +664,7 @@ int mp_bluetooth_gatts_register_service(mp_obj_bluetooth_uuid_t *service_uuid, m
             add_desc.uuid = create_zephyr_uuid(&ccc_uuid);
             add_desc.permissions = BT_GATT_PERM_READ | BT_GATT_PERM_WRITE;
 
-            attrs_to_ignore |= (1 << attr_index);
+            attrs_are_cccs |= (uint64_t)1 << attr_index;
 
             add_descriptor(curr_char, &add_desc, &svc_attributes[attr_index]);
             attr_index += 1;
@@ -694,26 +688,22 @@ int mp_bluetooth_gatts_register_service(mp_obj_bluetooth_uuid_t *service_uuid, m
     // now that the service has been registered, we can assign the handles for the characteristics and the descriptors
     // we are not interested in the handle of the service itself, so we start the loop from index 1
     for (int i = 1; i < total_attributes; i++) {
-        // store all the relevant handles (characteristics and descriptors defined in Python)
-        if (!((uint64_t)(attrs_to_ignore >> i) & (uint64_t)0x01)) {
-            if (svc_attributes[i].user_data == NULL) {
-                mp_bluetooth_gatts_db_create_entry(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, svc_attributes[i].handle, MP_BLUETOOTH_DEFAULT_ATTR_LEN);
-                mp_bluetooth_gatts_db_entry_t *entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, svc_attributes[i].handle);
-                svc_attributes[i].user_data = entry->data;
-            } else if (((uint64_t)(attrs_are_chrs >> i) & (uint64_t)0x01)) {
-                if (svc_attributes[i + 1].user_data == NULL) {
-                    mp_bluetooth_gatts_db_create_entry(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, svc_attributes[i].handle, MP_BLUETOOTH_DEFAULT_ATTR_LEN);
-                    mp_bluetooth_gatts_db_entry_t *entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, svc_attributes[i].handle);
-                    svc_attributes[i + 1].user_data = entry->data;
-
-                    if (((uint64_t)(chr_has_ccc >> i) & (uint64_t)0x01)) {
-                        // create another database entry for the ccc of this characteristic
-                        mp_bluetooth_gatts_db_create_entry(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, svc_attributes[i].handle + 2, 1);
-                    }
-                }
-            }
-            handles[handle_index++] = svc_attributes[i].handle;
+        struct bt_gatt_attr *attr = &svc_attributes[i];
+        if ((attrs_are_chrs >> i) & 1) {
+            // The handle of a characteristic is the handle of its value, not of its declaration.
+            continue;
         }
+        if ((attrs_are_cccs >> i) & 1) {
+            // Not defined in Python: Only create a database entry.
+            mp_bluetooth_gatts_db_create_entry(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, attr->handle, 1);
+            continue;
+        }
+        if (attr->user_data == NULL) {
+            mp_bluetooth_gatts_db_create_entry(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, attr->handle, MP_BLUETOOTH_DEFAULT_ATTR_LEN);
+            mp_bluetooth_gatts_db_entry_t *entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, attr->handle);
+            attr->user_data = entry->data;
+        }
+        handles[handle_index++] = attr->handle;
     }
 
     MP_STATE_PORT(bluetooth_zephyr_root_pointers)->services[MP_STATE_PORT(bluetooth_zephyr_root_pointers)->n_services++] = service;
@@ -731,7 +721,7 @@ int mp_bluetooth_gap_disconnect(uint16_t conn_handle) {
     }
     mp_bt_zephyr_conn_t *connection = mp_bt_zephyr_find_connection(conn_handle);
     if (connection) {
-        return bt_conn_disconnect(connection->conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+        return bt_err_to_errno(bt_conn_disconnect(connection->conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN));
     }
     return MP_ENOENT;
 }
@@ -743,6 +733,19 @@ int mp_bluetooth_gatts_read(uint16_t value_handle, const uint8_t **value, size_t
     return mp_bluetooth_gatts_db_read(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, value_handle, value, value_len);
 }
 
+// Find the database entry of the CCC descriptor of a characteristic value.
+static mp_bluetooth_gatts_db_entry_t *mp_bt_zephyr_find_ccc_entry(const struct bt_gatt_attr *attr_val) {
+    if (attr_val == NULL) {
+        return NULL;
+    }
+    for (const struct bt_gatt_attr *attr = attr_val + 1; attr->uuid != NULL && bt_uuid_cmp(attr->uuid, BT_UUID_GATT_CHRC) != 0; ++attr) {
+        if (bt_uuid_cmp(attr->uuid, BT_UUID_GATT_CCC) == 0) {
+            return mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, attr->handle);
+        }
+    }
+    return NULL;
+}
+
 int mp_bluetooth_gatts_write(uint16_t value_handle, const uint8_t *value, size_t value_len, bool send_update) {
     if (!mp_bluetooth_is_active()) {
         return ERRNO_BLUETOOTH_NOT_ACTIVE;
@@ -751,8 +754,8 @@ int mp_bluetooth_gatts_write(uint16_t value_handle, const uint8_t *value, size_t
     int err = mp_bluetooth_gatts_db_write(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, value_handle, value, value_len);
 
     if ((err == 0) && send_update) {
-        struct bt_gatt_attr *attr_val = mp_bt_zephyr_find_attr_by_handle(value_handle + 1);
-        mp_bluetooth_gatts_db_entry_t *ccc_entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, value_handle + 2);
+        struct bt_gatt_attr *attr_val = mp_bt_zephyr_find_attr_by_handle(value_handle);
+        mp_bluetooth_gatts_db_entry_t *ccc_entry = mp_bt_zephyr_find_ccc_entry(attr_val);
 
         if (ccc_entry && (ccc_entry->data[0] == BT_GATT_CCC_NOTIFY)) {
             err = bt_err_to_errno(bt_gatt_notify(NULL, attr_val, value, value_len));
@@ -764,10 +767,10 @@ int mp_bluetooth_gatts_write(uint16_t value_handle, const uint8_t *value, size_t
 }
 
 static void mp_bt_zephyr_gatt_indicate_done(struct bt_conn *conn, struct bt_gatt_indicate_params *params, uint8_t err) {
-    struct bt_conn_info info;
-    bt_conn_get_info(conn, &info);
-    uint16_t chr_handle = params->attr->handle - 1;
-    mp_bluetooth_gatts_on_indicate_complete(info.id, chr_handle, err);
+    if (!mp_bluetooth_is_active()) {
+        return;
+    }
+    mp_bluetooth_gatts_on_indicate_complete(bt_conn_index(conn), params->attr->handle, err);
 }
 
 static void mp_bt_zephyr_gatt_indicate_destroy(struct bt_gatt_indicate_params *params) {
@@ -800,41 +803,30 @@ static int mp_bt_zephyr_gatt_indicate(struct bt_conn *conn, const struct bt_gatt
 }
 
 static ssize_t mp_bt_zephyr_gatts_attr_read(struct bt_conn *conn, const struct bt_gatt_attr *attr, void *buf, uint16_t len, uint16_t offset) {
-    // we receive the value handle, but to look up in the gatts db we need the characteristic handle, and that is is the value handle minus 1
-    uint16_t _handle = attr->handle - 1;
-
     DEBUG_printf("BLE attr read for handle %d\n", attr->handle);
 
-    mp_bluetooth_gatts_db_entry_t *entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, _handle);
+    if (!mp_bluetooth_is_active()) {
+        return BT_GATT_ERR(BT_ATT_ERR_UNLIKELY);
+    }
+
+    mp_bluetooth_gatts_db_entry_t *entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, attr->handle);
     if (!entry) {
-        // it could be a descriptor instead
-        _handle = attr->handle;
-        entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, _handle);
-        if (!entry) {
-            return BT_GATT_ERR(BT_ATT_ERR_INVALID_HANDLE);
-        }
+        return BT_GATT_ERR(BT_ATT_ERR_INVALID_HANDLE);
     }
 
     return bt_gatt_attr_read(conn, attr, buf, len, offset, entry->data, entry->data_len);
 }
 
 static ssize_t mp_bt_zephyr_gatts_attr_write(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf, uint16_t len, uint16_t offset, uint8_t flags) {
-    struct bt_conn_info info;
-    bt_conn_get_info(conn, &info);
-
     DEBUG_printf("BLE attr write for handle %d\n", attr->handle);
 
-    // the characteristic handle is the value handle minus 1
-    uint16_t _handle = attr->handle - 1;
+    if (!mp_bluetooth_is_active()) {
+        return BT_GATT_ERR(BT_ATT_ERR_UNLIKELY);
+    }
 
-    mp_bluetooth_gatts_db_entry_t *entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, _handle);
+    mp_bluetooth_gatts_db_entry_t *entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, attr->handle);
     if (!entry) {
-        // it could be a descriptor instead
-        _handle = attr->handle;
-        entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, _handle);
-        if (!entry) {
-            return BT_GATT_ERR(BT_ATT_ERR_INVALID_HANDLE);
-        }
+        return BT_GATT_ERR(BT_ATT_ERR_INVALID_HANDLE);
     }
 
     // Don't write anything if prepare flag is set
@@ -858,7 +850,7 @@ static ssize_t mp_bt_zephyr_gatts_attr_write(struct bt_conn *conn, const struct 
     memcpy(&entry->data[offset], buf, len);
     entry->data_len = offset + len;
 
-    mp_bluetooth_gatts_on_write(info.id, _handle);
+    mp_bluetooth_gatts_on_write(bt_conn_index(conn), attr->handle);
 
     return len;
 }
@@ -893,7 +885,7 @@ int mp_bluetooth_gatts_notify_indicate(uint16_t conn_handle, uint16_t value_hand
     mp_bt_zephyr_conn_t *connection = mp_bt_zephyr_find_connection(conn_handle);
 
     if (connection) {
-        struct bt_gatt_attr *attr_val = mp_bt_zephyr_find_attr_by_handle(value_handle + 1);
+        struct bt_gatt_attr *attr_val = mp_bt_zephyr_find_attr_by_handle(value_handle);
 
         if (attr_val) {
             switch (gatts_op) {
@@ -1070,7 +1062,9 @@ static void add_characteristic(struct add_characteristic *ch, struct bt_gatt_att
 
 static void ccc_cfg_changed(const struct bt_gatt_attr *attr, uint16_t value) {
     mp_bluetooth_gatts_db_entry_t *entry = mp_bluetooth_gatts_db_lookup(MP_STATE_PORT(bluetooth_zephyr_root_pointers)->gatts_db, attr->handle);
-    entry->data[0] = value;
+    if (entry) {
+        entry->data[0] = value;
+    }
 }
 
 static struct bt_gatt_attr ccc_definition = BT_GATT_CCC(ccc_cfg_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE);
