@@ -27,6 +27,11 @@
 	};
 };
 
+&board_cdc_acm_uart {
+	// Without flow control, console output is discarded if the TX buffer is full.
+	hw-flow-control;
+};
+
 &adc {
 	#address-cells = <1>;
 	#size-cells = <0>;
