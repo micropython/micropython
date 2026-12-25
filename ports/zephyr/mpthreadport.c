@@ -148,7 +148,14 @@ void mp_thread_gc_others(void) {
 }
 
 mp_state_thread_t *mp_thread_get_state(void) {
-    return (mp_state_thread_t *)k_thread_custom_data_get();
+    mp_state_thread_t *state = (mp_state_thread_t *)k_thread_custom_data_get();
+    if (state == NULL) {
+        // Not a Python thread: a hard IRQ handler interrupted a thread of zephyr, for
+        // example the idle thread while all Python threads sleep.  Use the state of the
+        // main thread, which is not running at the moment.
+        state = &mp_state_ctx.thread;
+    }
+    return state;
 }
 
 void mp_thread_set_state(mp_state_thread_t *state) {

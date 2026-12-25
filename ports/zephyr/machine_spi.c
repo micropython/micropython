@@ -53,6 +53,95 @@ typedef struct _machine_hard_spi_obj_t {
     struct spi_config config;
 } machine_hard_spi_obj_t;
 
+#if CONFIG_SPI_STM32
+
+#include <zephyr/drivers/clock_control/stm32_clock_control.h>
+#include <zephyr/drivers/pinctrl.h>
+
+typedef struct _machine_spi_stm32_clock_t {
+    const struct device *dev;
+    struct stm32_pclken pclken;
+} machine_spi_stm32_clock_t;
+
+// If there is more than one clock then the last one is the SPI kernel clock.
+#define SPI_STM32_CLOCK_ENTRY(node) \
+    { DEVICE_DT_GET(node), STM32_CLOCK_INFO(UTIL_DEC(DT_NUM_CLOCKS(node)), node) },
+
+static const machine_spi_stm32_clock_t machine_spi_stm32_clock[] = {
+    DT_FOREACH_STATUS_OKAY(st_stm32_spi, SPI_STM32_CLOCK_ENTRY)
+};
+
+#endif
+
+// Return the baudrate which the hardware uses for the requested baudrate.
+static uint32_t machine_hard_spi_actual_baudrate(const struct device *dev, uint32_t baudrate) {
+    #if CONFIG_SPI_STM32
+    // The clock divider is a power of 2, up to 256.  The driver selects the highest baudrate
+    // not above the requested one, but fails if the requested one is below the minimum.
+    for (size_t i = 0; i < MP_ARRAY_SIZE(machine_spi_stm32_clock); ++i) {
+        const machine_spi_stm32_clock_t *clock = &machine_spi_stm32_clock[i];
+        uint32_t rate;
+        if (clock->dev == dev
+            && clock_control_get_rate(DEVICE_DT_GET(STM32_CLOCK_CONTROL_NODE),
+                (clock_control_subsys_t)&clock->pclken, &rate) == 0) {
+            unsigned int shift = 1;
+            while (shift < 8 && (rate >> shift) > baudrate) {
+                ++shift;
+            }
+            return rate >> shift;
+        }
+    }
+    #elif CONFIG_SPI_NRFX_SPI || CONFIG_SPI_NRFX_SPIM
+    // The driver selects the highest baudrate not above the requested one,
+    // but fails if the requested one is below the minimum of 125 kHz.
+    uint32_t rate = 8000000;
+    while (rate > 125000 && rate > baudrate) {
+        rate >>= 1;
+    }
+    return rate;
+    #endif
+    return baudrate;
+}
+
+#if CONFIG_MICROPY_SPI_STM32_PINCTRL
+
+typedef struct _machine_spi_stm32_pinctrl_t {
+    const struct device *dev;
+    const struct pinctrl_dev_config *pcfg;
+} machine_spi_stm32_pinctrl_t;
+
+// Some SPI peripherals are only connected internally (eg SUBGHZSPI) and have no pins.
+#define SPI_STM32_PINCTRL_DECLARE(node) \
+    IF_ENABLED(DT_PINCTRL_HAS_IDX(node, 0), (PINCTRL_DT_DEV_CONFIG_DECLARE(node); ))
+#define SPI_STM32_PINCTRL_ENTRY(node) \
+    IF_ENABLED(DT_PINCTRL_HAS_IDX(node, 0), ({ DEVICE_DT_GET(node), PINCTRL_DT_DEV_CONFIG_GET(node) }, ))
+
+DT_FOREACH_STATUS_OKAY(st_stm32_spi, SPI_STM32_PINCTRL_DECLARE)
+
+static const machine_spi_stm32_pinctrl_t machine_spi_stm32_pinctrl[] = {
+    DT_FOREACH_STATUS_OKAY(st_stm32_spi, SPI_STM32_PINCTRL_ENTRY)
+};
+
+#endif
+
+// The driver configures the pins only once, when the device is initialised.  Configure them
+// again, because they may have been used as GPIO in the meantime.  Without SCK the STM32 SPI
+// peripheral does not receive anything, and a transfer never finishes.
+static void machine_hard_spi_configure_pins(const struct device *dev) {
+    #if CONFIG_MICROPY_SPI_STM32_PINCTRL
+    for (size_t i = 0; i < MP_ARRAY_SIZE(machine_spi_stm32_pinctrl); ++i) {
+        const machine_spi_stm32_pinctrl_t *pinctrl = &machine_spi_stm32_pinctrl[i];
+        if (pinctrl->dev == dev) {
+            int ret = pinctrl_apply_state(pinctrl->pcfg, PINCTRL_STATE_DEFAULT);
+            if (ret < 0) {
+                mp_raise_OSError(-ret);
+            }
+            return;
+        }
+    }
+    #endif
+}
+
 static void machine_hard_spi_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
     machine_hard_spi_obj_t *self = self_in;
     const char *name = zephyr_device_get_name(self->dev);
@@ -92,6 +181,8 @@ mp_obj_t machine_hard_spi_make_new(const mp_obj_type_t *type, size_t n_args, siz
 
     const struct device *dev = zephyr_device_find(args[ARG_id].u_obj);
 
+    machine_hard_spi_configure_pins(dev);
+
     #ifdef CONFIG_MICROPY_DYNAMIC_PINCTRL
     if (args[ARG_sck].u_obj != mp_const_none
         || args[ARG_miso].u_obj != mp_const_none
@@ -111,7 +202,7 @@ mp_obj_t machine_hard_spi_make_new(const mp_obj_type_t *type, size_t n_args, siz
     }
 
     struct spi_config cfg = {
-        .frequency = args[ARG_baudrate].u_int,
+        .frequency = machine_hard_spi_actual_baudrate(dev, args[ARG_baudrate].u_int),
         .operation = (SPI_OP_MODE_CONTROLLER |
             args[ARG_polarity].u_int << 1 |
                 args[ARG_phase].u_int << 2 |
@@ -146,11 +237,13 @@ static void machine_hard_spi_init(mp_obj_base_t *obj, size_t n_args, const mp_ob
 
     machine_hard_spi_obj_t *self = (machine_hard_spi_obj_t *)obj;
 
+    machine_hard_spi_configure_pins(self->dev);
+
     uint32_t baudrate;
     uint16_t operation = self->config.operation;
 
     if (args[ARG_baudrate].u_int != -1) {
-        baudrate = args[ARG_baudrate].u_int;
+        baudrate = machine_hard_spi_actual_baudrate(self->dev, args[ARG_baudrate].u_int);
     } else {
         baudrate = self->config.frequency;
     }

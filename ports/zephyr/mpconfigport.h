@@ -111,7 +111,15 @@
 #ifdef CONFIG_BT_CENTRAL
 #define MICROPY_PY_BLUETOOTH_ENABLE_CENTRAL_MODE (1)
 #endif
+#if defined(CONFIG_BT_CENTRAL) && defined(CONFIG_BT_GATT_CLIENT)
+#define MICROPY_PY_BLUETOOTH_ENABLE_GATT_CLIENT (1)
+// One response of the peer may contain many discovery results, and the Bluetooth
+// thread queues all of them before the main thread runs.
+#define MICROPY_PY_BLUETOOTH_RINGBUF_SIZE (512)
+#else
 #define MICROPY_PY_BLUETOOTH_ENABLE_GATT_CLIENT (0)
+#endif
+#define MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT (1)
 #endif
 #define MICROPY_PY_BINASCII         (1)
 #define MICROPY_PY_HASHLIB          (1)

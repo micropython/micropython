@@ -42,6 +42,8 @@ static int console_irq_input_hook(uint8_t ch) {
     } else {
         uart_ringbuf[i_put] = ch;
         i_put = i_next;
+        // Wake up anything that waits for stdin, eg select.poll().
+        mp_hal_signal_event();
     }
     return 1;
 }

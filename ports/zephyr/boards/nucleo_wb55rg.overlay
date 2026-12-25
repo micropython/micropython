@@ -4,16 +4,51 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+/ {
+	chosen {
+		/* Use USB CDC ACM as the console. */
+		zephyr,console = &cdc_acm_uart0;
+	};
+};
+
 /* Delete the defined partitions and create bigger one for storage. */
 /delete-node/ &slot1_partition;
 /delete-node/ &storage_partition;
 &flash0 {
 	partitions {
-		/* Storage slot: 424 KiB placed after slot0_partition. */
+		/*
+		 * Storage slot: 364 KiB placed after slot0_partition.
+		 * It ends at 0x080cb000, where the flash of the wireless coprocessor (CPU2) may start.
+		 */
 		storage_partition: partition@70000 {
 			compatible = "zephyr,mapped-partition";
 			label = "storage";
-			reg = <0x00070000 DT_SIZE_K(424)>;
+			reg = <0x00070000 DT_SIZE_K(364)>;
 		};
 	};
+};
+
+&zephyr_udc0 {
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+		hw-flow-control;
+	};
+};
+
+&dma1 {
+	status = "okay";
+};
+
+&dma2 {
+	status = "okay";
+};
+
+&dmamux1 {
+	status = "okay";
+};
+
+&spi1 {
+	dmas = <&dmamux1 11 7 (STM32_DMA_PERIPH_TX | STM32_DMA_PRIORITY_HIGH)>,
+	       <&dmamux1 1 6 (STM32_DMA_PERIPH_RX | STM32_DMA_PRIORITY_HIGH)>;
+	dma-names = "tx", "rx";
 };
