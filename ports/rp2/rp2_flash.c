@@ -388,7 +388,8 @@ mp_obj_t mp_vfs_rom_ioctl(size_t n_args, const mp_obj_t *args) {
 // Modify the flash timing.  Ensure flash access is suspended while
 // the timings are altered.
 void rp2_flash_set_timing_for_freq(int clock_hz) {
-    if (multicore_lockout_victim_is_initialized(1 - get_core_num())) {
+    const bool lockout = use_multicore_lockout();
+    if (lockout) {
         multicore_lockout_start_blocking();
     }
     uint32_t state = save_and_disable_interrupts();
@@ -396,7 +397,7 @@ void rp2_flash_set_timing_for_freq(int clock_hz) {
     rp2_flash_set_timing_internal(clock_hz);
 
     restore_interrupts(state);
-    if (multicore_lockout_victim_is_initialized(1 - get_core_num())) {
+    if (lockout) {
         multicore_lockout_end_blocking();
     }
 }
