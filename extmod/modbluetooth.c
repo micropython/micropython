@@ -1077,6 +1077,9 @@ static mp_obj_t bluetooth_ble_invoke_irq(mp_obj_t none_in) {
 
         mp_obj_t handler = handler = o->irq_handler;
         mp_obj_tuple_t *data_tuple = MP_OBJ_TO_PTR(o->irq_data_tuple);
+        #if MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT
+        uint16_t read_request_id = 0;
+        #endif
 
         if (event == MP_BLUETOOTH_IRQ_CENTRAL_CONNECT || event == MP_BLUETOOTH_IRQ_PERIPHERAL_CONNECT || event == MP_BLUETOOTH_IRQ_CENTRAL_DISCONNECT || event == MP_BLUETOOTH_IRQ_PERIPHERAL_DISCONNECT) {
             // conn_handle, addr_type, addr
@@ -1087,6 +1090,12 @@ static mp_obj_t bluetooth_ble_invoke_irq(mp_obj_t none_in) {
         } else if (event == MP_BLUETOOTH_IRQ_GATTS_WRITE) {
             // conn_handle, value_handle
             ringbuf_extract(&o->ringbuf, data_tuple, 2, 0, NULL, 0, NULL, NULL);
+        #if MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT
+        } else if (event == MP_BLUETOOTH_IRQ_GATTS_READ_REQUEST) {
+            // conn_handle, value_handle
+            ringbuf_extract(&o->ringbuf, data_tuple, 2, 0, NULL, 0, NULL, NULL);
+            read_request_id = ringbuf_get16(&o->ringbuf);
+        #endif
         } else if (event == MP_BLUETOOTH_IRQ_GATTS_INDICATE_DONE) {
             // conn_handle, value_handle, status
             ringbuf_extract(&o->ringbuf, data_tuple, 2, 1, NULL, 0, NULL, NULL);
@@ -1124,6 +1133,25 @@ static mp_obj_t bluetooth_ble_invoke_irq(mp_obj_t none_in) {
         }
 
         MICROPY_PY_BLUETOOTH_EXIT
+
+        #if MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT
+        if (event == MP_BLUETOOTH_IRQ_GATTS_READ_REQUEST) {
+            // The BLE stack is waiting for the result, also if the handler raises.
+            mp_int_t ret = MP_BLUETOOTH_GATTS_NO_ERROR;
+            nlr_buf_t nlr;
+            if (nlr_push(&nlr) == 0) {
+                mp_obj_t result = mp_call_function_2(handler, MP_OBJ_NEW_SMALL_INT(event), MP_OBJ_FROM_PTR(data_tuple));
+                // Return non-zero from IRQ handler to fail the read.
+                mp_obj_get_int_maybe(result, &ret);
+                nlr_pop();
+                mp_bluetooth_gatts_read_request_done(read_request_id, ret);
+            } else {
+                mp_bluetooth_gatts_read_request_done(read_request_id, ret);
+                nlr_jump(nlr.ret_val);
+            }
+            continue;
+        }
+        #endif
 
         mp_call_function_2(handler, MP_OBJ_NEW_SMALL_INT(event), MP_OBJ_FROM_PTR(data_tuple));
     }
@@ -1548,12 +1576,28 @@ void mp_bluetooth_gatts_on_indicate_complete(uint16_t conn_handle, uint16_t valu
     schedule_ringbuf(atomic_state);
 }
 
+#if MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT
+mp_int_t mp_bluetooth_gatts_on_read_request(uint16_t conn_handle, uint16_t value_handle) {
+    uint16_t request_id = mp_bluetooth_gatts_read_request_begin();
+    MICROPY_PY_BLUETOOTH_ENTER
+    mp_obj_bluetooth_ble_t *o = MP_OBJ_TO_PTR(MP_STATE_VM(bluetooth));
+    bool queued = enqueue_irq(o, 2 + 2 + 2, MP_BLUETOOTH_IRQ_GATTS_READ_REQUEST);
+    if (queued) {
+        ringbuf_put16(&o->ringbuf, conn_handle);
+        ringbuf_put16(&o->ringbuf, value_handle);
+        ringbuf_put16(&o->ringbuf, request_id);
+    }
+    schedule_ringbuf(atomic_state);
+    return queued ? mp_bluetooth_gatts_read_request_wait(request_id) : MP_BLUETOOTH_GATTS_NO_ERROR;
+}
+#else
 mp_int_t mp_bluetooth_gatts_on_read_request(uint16_t conn_handle, uint16_t value_handle) {
     (void)conn_handle;
     (void)value_handle;
     // This must be handled synchronously and therefore cannot implemented with the ringbuffer.
     return MP_BLUETOOTH_GATTS_NO_ERROR;
 }
+#endif // MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT
 
 void mp_bluetooth_gatts_on_mtu_exchanged(uint16_t conn_handle, uint16_t value) {
     MICROPY_PY_BLUETOOTH_ENTER

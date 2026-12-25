@@ -55,6 +55,14 @@
 #define MICROPY_PY_BLUETOOTH_USE_SYNC_EVENTS (0)
 #endif
 
+// Without synchronous events, _IRQ_GATTS_READ_REQUEST is not raised by default.
+// If the BLE stack runs in its own thread, a port can enable this and implement
+// mp_bluetooth_gatts_read_request_wait/done, so that the BLE stack waits until
+// the event was handled in scheduler context.
+#ifndef MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT
+#define MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT (0)
+#endif
+
 // A port can optionally enable support for L2CAP "Connection Oriented Channels".
 #ifndef MICROPY_PY_BLUETOOTH_ENABLE_L2CAP_CHANNELS
 #define MICROPY_PY_BLUETOOTH_ENABLE_L2CAP_CHANNELS (0)
@@ -408,6 +416,19 @@ int mp_bluetooth_l2cap_recvinto(uint16_t conn_handle, uint16_t cid, uint8_t *buf
 #if MICROPY_PY_BLUETOOTH_ENABLE_HCI_CMD
 int mp_bluetooth_hci_cmd(uint16_t ogf, uint16_t ocf, const uint8_t *req, size_t req_len, uint8_t *resp, size_t resp_len, uint8_t *status);
 #endif // MICROPY_PY_BLUETOOTH_ENABLE_HCI_CMD
+
+#if MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT
+// Called in the context of the BLE stack before the read request event is queued.
+// Returns the id of this request.
+uint16_t mp_bluetooth_gatts_read_request_begin(void);
+
+// Called in the context of the BLE stack.  Block until mp_bluetooth_gatts_read_request_done
+// was called for this request, or until a timeout.  Returns the result of the request.
+mp_int_t mp_bluetooth_gatts_read_request_wait(uint16_t request_id);
+
+// Called in scheduler context when the event was handled.  Must ignore outdated requests.
+void mp_bluetooth_gatts_read_request_done(uint16_t request_id, mp_int_t result);
+#endif // MICROPY_PY_BLUETOOTH_USE_READ_REQUEST_WAIT
 
 /////////////////////////////////////////////////////////////////////////////
 // API implemented by modbluetooth (called by port-specific implementations):
