@@ -41,6 +41,8 @@ elif "zephyr" in sys.platform:
     initial_delay_ms = 20  # USB console may still be busy with the previous print
     if "stm32" in sys.implementation._machine:
         timing_margin_us = 2000  # driver has a gap after each byte, it doesn't use the FIFO
+    elif "rp2040" in sys.implementation._machine:
+        timing_margin_us = 600
     else:
         timing_margin_us = 300
 

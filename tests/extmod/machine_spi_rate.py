@@ -26,6 +26,8 @@ if "alif" in sys.platform:
     MAX_DELTA_MS = 20
 elif "esp8266" in sys.platform:
     MAX_DELTA_MS = 50  # port requires much looser timing requirements
+elif "zephyr" in sys.platform and "rp2040" in sys.implementation._machine:
+    MAX_DELTA_MS = 12  # SPI peripheral has a gap after each byte
 
 
 def get_real_baudrate(spi):
