@@ -174,16 +174,18 @@ const machine_adc_obj_t *madc_search_helper(machine_adc_block_obj_t *block, adc_
 
 static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
     const machine_adc_obj_t *self = MP_OBJ_TO_PTR(self_in);
-    mp_printf(print, "ADC(Pin(%u), atten=%u)", self->gpio_id, mp_machine_adc_atten_get_helper(self));
+    mp_printf(print, "ADC(Pin(%u), atten=%u, bits=%u)",
+        self->gpio_id, mp_machine_adc_atten_get_helper(self), self->block->bitwidth);
 }
 
 void madc_init_helper(const machine_adc_obj_t *self, size_t n_pos_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
     enum {
-        ARG_atten,
+        ARG_atten, ARG_bits,
     };
 
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_atten, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = -1} },
+        { MP_QSTR_bits,  MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = ADC_WIDTH_MAX} },
     };
 
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
@@ -199,7 +201,7 @@ void madc_init_helper(const machine_adc_obj_t *self, size_t n_pos_args, const mp
 
     mp_int_t atten = args[ARG_atten].u_int;
     mp_machine_adc_atten_set_helper(self, atten != -1 ? atten : ADC_ATTEN_MAX);
-    mp_machine_adc_block_width_set_helper(self->block, ADC_WIDTH_MAX);
+    mp_machine_adc_block_width_set_helper(self->block, args[ARG_bits].u_int);
     apply_self_adc_channel_atten(self, mp_machine_adc_atten_get_helper(self));
 
 }
