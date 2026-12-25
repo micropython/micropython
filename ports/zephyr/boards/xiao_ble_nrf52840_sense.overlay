@@ -32,6 +32,11 @@
 	hw-flow-control;
 };
 
+&spi2 {
+	// Use DMA: The interrupt per byte of nordic,nrf-spi slows down the transfer.
+	compatible = "nordic,nrf-spim";
+};
+
 &adc {
 	#address-cells = <1>;
 	#size-cells = <0>;

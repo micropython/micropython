@@ -91,6 +91,14 @@ static uint32_t machine_hard_spi_actual_baudrate(const struct device *dev, uint3
             return rate >> shift;
         }
     }
+    #elif CONFIG_SPI_NRFX_SPI || CONFIG_SPI_NRFX_SPIM
+    // The driver selects the highest baudrate not above the requested one,
+    // but fails if the requested one is below the minimum of 125 kHz.
+    uint32_t rate = 8000000;
+    while (rate > 125000 && rate > baudrate) {
+        rate >>= 1;
+    }
+    return rate;
     #endif
     return baudrate;
 }
