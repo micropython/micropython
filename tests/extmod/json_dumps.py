@@ -18,6 +18,14 @@ print(json.dumps(()))
 print(json.dumps((1,)))
 print(json.dumps((1, 2)))
 print(json.dumps((1, (2, 3))))
+try:
+    from collections import namedtuple
+except ImportError:
+    pass
+else:
+    Point = namedtuple("Point", "x y")
+    print(json.dumps(Point(1, 2)))
+    print(json.dumps({"point": [Point(1, 2)]}))
 print(json.dumps({}))
 print(json.dumps({"a": 1}))
 print(json.dumps({"a": (2, [3, None])}))
