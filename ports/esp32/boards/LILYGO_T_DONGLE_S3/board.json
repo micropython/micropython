@@ -11,6 +11,7 @@
         "Display",
         "External Flash",
         "External RAM",
+        "RGB LED",
         "SDCard",
         "USB",
         "WiFi"

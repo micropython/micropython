@@ -38,20 +38,20 @@ static inline void _esp_apa102_send_byte(uint32_t clockPin, uint32_t dataPin, ui
     for (uint32_t i = 0; i < 8; i++) {
         if (byte & 0x80) {
             // set data pin high
-	    mp_hal_pin_write(dataPin, 1);
+            mp_hal_pin_write(dataPin, 1);
         } else {
             // set data pin low
-	    mp_hal_pin_write(dataPin, 0);
+            mp_hal_pin_write(dataPin, 0);
         }
 
         // set clock pin high
-	mp_hal_pin_write(clockPin, 1);
+        mp_hal_pin_write(clockPin, 1);
         byte <<= 1;
         NOP;
         NOP;
 
         // set clock pin low
-	mp_hal_pin_write(clockPin, 0);
+        mp_hal_pin_write(clockPin, 0);
         NOP;
         NOP;
     }
@@ -78,11 +78,11 @@ static inline void _esp_apa102_append_additionial_cycles(uint32_t clockPin, uint
     // we need to write some more clock cycles, because each led
     // delays the data by one edge after inverting the clock
     for (uint32_t i = 0; i < numBytes / 8 + ((numBytes / 4) % 2); i++) {
-	mp_hal_pin_write(clockPin, 1);
+        mp_hal_pin_write(clockPin, 1);
         NOP;
         NOP;
 
-	mp_hal_pin_write(clockPin, 0);
+        mp_hal_pin_write(clockPin, 0);
         NOP;
         NOP;
     }
