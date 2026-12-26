@@ -47,9 +47,8 @@ try:
             self.state = 0
 
         def ioctl(self, req, flags, /):
-            if req == 3:  # MP_STREAM_POLL
-                return self.state * flags
-            return -1  # Other requests are unsupported
+            # Only MP_STREAM_POLL is supported.
+            return self.state * flags if req == 3 else -1
 
         def set(self, /):
             self.state = 1
