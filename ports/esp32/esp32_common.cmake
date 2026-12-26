@@ -140,6 +140,7 @@ list(APPEND MICROPY_SOURCE_PORT
     modsocket.c
     lwip_patch.c
     modesp.c
+    espapa102.c
     esp32_nvs.c
     esp32_partition.c
     esp32_pcnt.c
