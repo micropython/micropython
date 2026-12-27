@@ -91,7 +91,6 @@ static void adc_init(uint8_t adc_periph) {
 
     adc_set_clk_div(regs, ADC_CLOCK_DIV);
     adc_set_avg_sample(regs, 32);
-    adc_set_n_shift_bit(regs, 1, 1);
     adc_set_single_ch_scan_mode(regs, conv_info);
     adc_unmask_interrupt(regs);
 
@@ -103,15 +102,24 @@ static void adc_init(uint8_t adc_periph) {
     adc_nvic_config(ADC122_DONE1_IRQ_IRQn);
 }
 
-static uint16_t adc_config_and_read_u16(unsigned int adc_periph, uint32_t channel, uint32_t sampletime_units) {
+static uint16_t adc_config_and_read_u16(unsigned int adc_periph, uint32_t channel, uint8_t sampletime_units, uint16_t adc_log2_avg) {
     ADC_Type *adc_regs = adc_regs_table[adc_periph];
     conv_info_t *conv_info = &adc_conv_info_table[adc_periph];
+    uint8_t adc_instance = adc_instance_table[adc_periph];
 
     conv_info->status = ADC_CONV_STAT_NONE;
     conv_info->mode = ADC_CONV_MODE_SINGLE_SHOT;
 
-    // Select channel and start conversion.
-    adc_set_sample_width(adc_regs, sampletime_units);
+    // Set sampletime and average, select channel and start conversion.
+    if (adc_instance != ADC_INSTANCE_ADC24_0) {
+        adc_set_sample_width(adc_regs, sampletime_units);
+    }
+    adc_set_avg_sample(adc_regs, 1 << adc_log2_avg);
+    if (adc_log2_avg > 4) {
+        adc_set_n_shift_bit(adc_regs, adc_log2_avg - 4, 1);
+    } else {
+        adc_set_n_shift_bit(adc_regs, 4 - adc_log2_avg, 0);
+    }
     adc_init_channel_select(adc_regs, channel);
     adc_set_single_ch_scan_mode(adc_regs, conv_info);
     adc_enable_single_shot_conv(adc_regs);
@@ -121,7 +129,14 @@ static uint16_t adc_config_and_read_u16(unsigned int adc_periph, uint32_t channe
         __WFE();
     }
 
-    return conv_info->sampled_value;
+    mp_int_t res = conv_info->sampled_value;
+
+    // Apply the taylor expansion for bits < 16
+    if (adc_log2_avg <= 4) {
+        res |= res >> (12 + adc_log2_avg);
+    }
+
+    return res;
 }
 
 static void adc_done0_irq_handler_helper(unsigned int adc_periph) {
@@ -175,19 +190,31 @@ typedef struct _machine_adc_obj_t {
     uint8_t adc_channel;
     uint8_t adc_sampletime_units;
     uint32_t adc_sample_ns;
+    uint16_t adc_log2_avg;
 } machine_adc_obj_t;
+
+// Calculate the floor value of log2(n)
+static mp_int_t log2i(mp_int_t num) {
+    mp_int_t res = 0;
+    for (; num > 1; num >>= 1) {
+        res += 1;
+    }
+    return res;
+}
 
 static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
     machine_adc_obj_t *self = MP_OBJ_TO_PTR(self_in);
-    mp_printf(print, "<ADC12%u channel=%u sample_ns=%u>", self->adc_periph, self->adc_channel, self->adc_sample_ns);
+    mp_printf(print, "<ADC12%u channel=%u sample_ns=%u>, average=%u",
+        self->adc_periph, self->adc_channel, self->adc_sample_ns, 1 << self->adc_log2_avg);
 }
 
 // ADC(id)
 static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
-    enum { ARG_pin, ARG_sample_ns};
+    enum { ARG_pin, ARG_sample_ns, ARG_average};
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_pin,       MP_ARG_REQUIRED | MP_ARG_OBJ },
         { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 200} },
+        { MP_QSTR_average,   MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 32} },
     };
 
     // Parse the arguments.
@@ -224,9 +251,6 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
         }
     }
 
-    // Initialise the ADC peripheral.
-    adc_init(adc_periph);
-
     // Create ADC object.
     machine_adc_obj_t *o = mp_obj_malloc(machine_adc_obj_t, &machine_adc_type);
     o->adc_periph = adc_periph;
@@ -243,10 +267,18 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
     o->adc_sampletime_units = (uint8_t)sampletime_units;
     o->adc_sample_ns = (o->adc_sampletime_units * 1000) / ADC_PCLK_MHZ;
 
+    o->adc_log2_avg = log2i(args[ARG_average].u_int);
+    if (o->adc_log2_avg > 8) {
+        o->adc_log2_avg = 0;
+    }
+
+    // Initialise the ADC peripheral.
+    adc_init(adc_periph);
+
     return MP_OBJ_FROM_PTR(o);
 }
 
 // read_u16()
 static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
-    return adc_config_and_read_u16(self->adc_periph, self->adc_channel, self->adc_sampletime_units);
+    return adc_config_and_read_u16(self->adc_periph, self->adc_channel, self->adc_sampletime_units, self->adc_log2_avg);
 }
