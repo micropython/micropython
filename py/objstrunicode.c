@@ -54,7 +54,7 @@ static void uni_print_quoted(const mp_print_t *print, const byte *str_data, uint
     if (has_single_quote && !has_double_quote) {
         quote_char = '"';
     }
-    mp_printf(print, "%c", quote_char);
+    mp_putc(print, quote_char);
     const byte *s = str_data, *top = str_data + str_len;
     while (s < top) {
         const byte *seq_start = s;
@@ -67,7 +67,7 @@ static void uni_print_quoted(const mp_print_t *print, const byte *str_data, uint
         } else if (ch == '\\') {
             mp_print_str(print, "\\\\");
         } else if (32 <= ch && ch <= 126) {
-            mp_printf(print, "%c", ch);
+            mp_putc(print, ch);
         } else if (ch == '\n') {
             mp_print_str(print, "\\n");
         } else if (ch == '\r') {
@@ -90,7 +90,7 @@ static void uni_print_quoted(const mp_print_t *print, const byte *str_data, uint
             mp_printf(print, "\\U%08x", ch);
         }
     }
-    mp_printf(print, "%c", quote_char);
+    mp_putc(print, quote_char);
 }
 
 static void uni_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
