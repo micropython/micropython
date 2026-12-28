@@ -27,6 +27,7 @@
 #ifndef MICROPY_INCLUDED_SHARED_TINYUSB_MP_USBD_CDC_H
 #define MICROPY_INCLUDED_SHARED_TINYUSB_MP_USBD_CDC_H
 
+#include "py/runtime.h"
 #include "mp_usbd.h"
 
 #ifndef MICROPY_HW_USB_CDC_TX_TIMEOUT
@@ -42,5 +43,21 @@
 uintptr_t mp_usbd_cdc_poll_interfaces(uintptr_t poll_flags);
 void MICROPY_WRAP_TUD_CDC_RX_CB(tud_cdc_rx_cb)(uint8_t itf);
 mp_uint_t mp_usbd_cdc_tx_strn(const char *str, mp_uint_t len);
+
+// Use only from mp_hal_stdin_rx_chr(), as this function may raise.
+static inline void mp_usbd_cdc_rx_poll(void) {
+    mp_usbd_cdc_poll_interfaces(0);
+
+    // tud_cdc_rx_cb() schedules a KeyboardInterrupt for the interrupt
+    // character but still queues subsequent bytes in stdin_ringbuf.
+    // Raise the exception before the caller consumes those bytes.
+    //
+    // Check explicitly to avoid running scheduled callbacks when no
+    // exception is pending: the USB task could schedule a new
+    // KeyboardInterrupt after mp_handle_pending() checks for one.
+    if (MP_STATE_THREAD(mp_pending_exception) != MP_OBJ_NULL) {
+        mp_handle_pending(MP_HANDLE_PENDING_CALLBACKS_AND_EXCEPTIONS);
+    }
+}
 
 #endif // MICROPY_INCLUDED_SHARED_TINYUSB_MP_USBD_CDC_H
