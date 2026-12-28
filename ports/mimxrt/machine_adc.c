@@ -54,11 +54,22 @@ typedef struct _machine_adc_obj_t {
     uint8_t channel;
     uint8_t channel_group;
     uint8_t bits;
+    uint8_t avg_mode;
     uint32_t sample_ns;
     uint32_t adc_cfg_reg;
+
 } machine_adc_obj_t;
 
 static ADC_Type *const adc_bases[] = ADC_BASE_PTRS;
+
+// Calculate the floor value of log2(n)
+static mp_int_t log2i(mp_int_t num) {
+    mp_int_t res = 0;
+    for (; num > 1; num >>= 1) {
+        res += 1;
+    }
+    return res;
+}
 
 static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t kind) {
     (void)kind;
@@ -73,24 +84,31 @@ static void mp_machine_adc_print(const mp_print_t *print, mp_obj_t self_in, mp_p
                 #if defined(MIMXRT117x_SERIES)
                 ", channel_input=%u"
                 #endif
-                ", sample_ns=%u, bits=%u)",
+                ", sample_ns=%u, bits=%u, average=%u)",
                 i,
                 self->channel
                 #if defined(MIMXRT117x_SERIES)
                 , self->channel_group
                 #endif
-                , self->sample_ns, self->bits);
+                , self->sample_ns, self->bits,
+                #if defined(MIMXRT117x_SERIES)
+                1 << self->avg_mode
+                #else
+                self->avg_mode == kADC_HardwareAverageDiasable ? 1 : 1 << (self->avg_mode + 2)
+                #endif
+                );
             break;
         }
     }
 }
 
 static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *all_args) {
-    enum { ARG_pin, ARG_sample_ns, ARG_bits};
+    enum { ARG_pin, ARG_sample_ns, ARG_bits, ARG_average};
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_pin,       MP_ARG_REQUIRED | MP_ARG_OBJ },
         { MP_QSTR_sample_ns, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 600} },
         { MP_QSTR_bits,      MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 12} },
+        { MP_QSTR_average,   MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = 1} },
     };
 
     // Parse the arguments.
@@ -171,6 +189,18 @@ static mp_obj_t mp_machine_adc_make_new(const mp_obj_type_t *type, size_t n_args
     self->adc_cfg_reg |= ADC_CFG_MODE((self->bits - 8) / 2); // map 8, 10, 12 to 0, 1, 2
     #endif
 
+    // Get average
+    mp_int_t average = args[ARG_average].u_int;
+    #if defined(MIMXRT117x_SERIES)
+    self->avg_mode = MIN(log2i(average), kLPADC_HardwareAverageCount128);
+    #else
+    if (average < 4) {
+        self->avg_mode = kADC_HardwareAverageDiasable;
+    } else {
+        self->avg_mode = MIN(log2i(average) - 2, kADC_HardwareAverageCount32);
+    }
+    #endif
+
     return MP_OBJ_FROM_PTR(self);
 }
 
@@ -185,6 +215,7 @@ static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
     adc_config.channelNumber = self->channel;
     adc_config.sampleScaleMode = kLPADC_SamplePartScale;
     adc_config.sampleTimeMode = self->adc_cfg_reg;
+    adc_config.hardwareAverageMode = self->avg_mode;
     if (self->channel_group == 0) {
         adc_config.sampleChannelMode = kLPADC_SampleChannelSingleEndSideA;
     } else {
@@ -221,6 +252,8 @@ static mp_int_t mp_machine_adc_read_u16(machine_adc_obj_t *self) {
     // Set the sample time
     self->adc->CFG = (self->adc->CFG & ~(ADC_CFG_ADLSMP_MASK | ADC_CFG_ADSTS_MASK | ADC_CFG_MODE_MASK)) |
         self->adc_cfg_reg;
+    // Set the average mode
+    ADC_SetHardwareAverageConfig(self->adc, self->avg_mode);
     // Initiate conversion
     adc_channel_config_t channel_config = {
         .channelNumber = self->channel,
