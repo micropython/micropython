@@ -807,8 +807,11 @@ static mp_uint_t lwip_tcp_send(lwip_socket_obj_t *socket, const byte *buf, mp_ui
         if (err != ERR_MEM) {
             break;
         }
-        err = tcp_output(socket->pcb.tcp);
-        if (err != ERR_OK) {
+        // Keep ERR_MEM in err, so that the 10s limit below ends the send with
+        // ENOMEM and not with a count of bytes that were never queued.
+        err_t output_err = tcp_output(socket->pcb.tcp);
+        if (output_err != ERR_OK) {
+            err = output_err;
             break;
         }
         if (socket->timeout == -1 && mp_hal_ticks_ms() - start > 10000U) {
