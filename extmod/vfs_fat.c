@@ -326,9 +326,16 @@ static mp_obj_t fat_vfs_stat(mp_obj_t vfs_in, mp_obj_t path_in) {
     } else {
         mode |= MP_S_IFREG;
     }
+    // The month field is 4 bits wide and is 0 when the date was never set.
+    // timeutils indexes a table with month - 1 and does not check it, so
+    // treat a value outside 1-12 as January.
+    mp_uint_t month = (fno.fdate >> 5) & 0x0f;
+    if (month < 1 || month > 12) {
+        month = 1;
+    }
     mp_timestamp_t seconds = timeutils_seconds_since_epoch(
         1980 + ((fno.fdate >> 9) & 0x7f),
-        (fno.fdate >> 5) & 0x0f,
+        month,
         fno.fdate & 0x1f,
         (fno.ftime >> 11) & 0x1f,
         (fno.ftime >> 5) & 0x3f,
