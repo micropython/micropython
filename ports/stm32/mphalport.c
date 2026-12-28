@@ -69,7 +69,7 @@ MP_WEAK int mp_hal_stdin_rx_chr(void) {
             return dupterm_c;
         }
         #if MICROPY_HW_USB_CDC && MICROPY_HW_TINYUSB_STACK
-        mp_usbd_cdc_poll_interfaces(0);
+        mp_usbd_cdc_rx_poll();
         int c = ringbuf_get(&stdin_ringbuf);
         if (c != -1) {
             return c;

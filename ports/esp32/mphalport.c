@@ -136,7 +136,7 @@ int mp_hal_stdin_rx_chr(void) {
         usb_serial_jtag_poll_rx();
         #endif
         #if MICROPY_HW_USB_CDC
-        mp_usbd_cdc_poll_interfaces(0);
+        mp_usbd_cdc_rx_poll();
         #endif
         int c = ringbuf_get(&stdin_ringbuf);
         if (c != -1) {
