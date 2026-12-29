@@ -1263,18 +1263,20 @@ class RawCodeNative(RawCode):
 
         # Allow single-byte alignment by default for x86/x64.
         # ARM needs word alignment, ARM Thumb needs halfword, due to instruction size.
+        # ARMV6M needs word alignment because it loads 32-bit constants relative to the PC.
         # Xtensa needs word alignment due to the 32-bit constant table embedded in the code.
         if config.native_arch in (
             MP_NATIVE_ARCH_ARMV6,
+            MP_NATIVE_ARCH_ARMV6M,
             MP_NATIVE_ARCH_XTENSA,
             MP_NATIVE_ARCH_XTENSAWIN,
         ):
-            # ARMV6 or Xtensa -- four byte align.
+            # ARMV6, ARMV6M or Xtensa -- four byte align.
             self.fun_data_attributes += " __attribute__ ((aligned (4)))"
         elif (
-            MP_NATIVE_ARCH_ARMV6M <= config.native_arch <= MP_NATIVE_ARCH_ARMV7EMDP
+            MP_NATIVE_ARCH_ARMV7M <= config.native_arch <= MP_NATIVE_ARCH_ARMV7EMDP
         ) or MP_NATIVE_ARCH_RV32IMC <= config.native_arch <= MP_NATIVE_ARCH_RV64IMC:
-            # ARMVxxM or RV{32,64}IMC -- two byte align.
+            # ARMV7xM or RV{32,64}IMC -- two byte align.
             self.fun_data_attributes += " __attribute__ ((aligned (2)))"
 
     def disassemble(self):
@@ -1308,9 +1310,15 @@ class RawCodeNative(RawCode):
             "// frozen native code for file %s, scope %s"
             % (self.qstr_table[0].str, self.escaped_name)
         )
+        # The RISC-V assembler does not apply 2-byte alignment in code sections, so pad the
+        # data to an even size to keep the function that follows aligned.
+        fun_data_size = len(self.fun_data)
+        if MP_NATIVE_ARCH_RV32IMC <= config.native_arch <= MP_NATIVE_ARCH_RV64IMC:
+            fun_data_size += fun_data_size & 1
+
         print(
             "static const byte fun_data_%s[%u] %s = {"
-            % (self.escaped_name, len(self.fun_data), self.fun_data_attributes)
+            % (self.escaped_name, fun_data_size, self.fun_data_attributes)
         )
 
         i_top = len(self.fun_data)

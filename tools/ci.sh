@@ -469,6 +469,11 @@ function ci_qemu_build_arm_bigendian {
     make ${MAKEOPTS} -C ports/qemu CFLAGS_EXTRA=-DMP_ENDIANNESS_BIG=1
 }
 
+function ci_qemu_build_arm_microbit {
+    ci_qemu_build_arm_prepare
+    make ${MAKEOPTS} -C ports/qemu BOARD=MICROBIT test_full
+}
+
 function ci_qemu_build_arm_sabrelite {
     ci_qemu_build_arm_prepare
     make ${MAKEOPTS} -C ports/qemu BOARD=SABRELITE test_full

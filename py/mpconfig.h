@@ -551,6 +551,18 @@ typedef uint64_t mp_uint_t;
 // must be separated and placed somewhere where it can be read byte-wise.
 #define MICROPY_EMIT_NATIVE_PRELUDE_SEPARATE_FROM_MACHINE_CODE (MICROPY_EMIT_XTENSAWIN)
 
+// Whether the machine words at the start of a native function can be read directly.
+// This is the case if native code is always word aligned, or if the CPU supports
+// unaligned reads.  It must be enabled for architectures that cannot read byte-wise
+// from executable memory.
+#ifndef MICROPY_PY_PERSISTENT_PRELUDE_ALWAYS_ALIGNED
+#if defined(__xtensa__) || defined(__i386__) || defined(_M_IX86) || defined(__x86_64__) || defined(_M_X64)
+#define MICROPY_PY_PERSISTENT_PRELUDE_ALWAYS_ALIGNED (1)
+#else
+#define MICROPY_PY_PERSISTENT_PRELUDE_ALWAYS_ALIGNED (0)
+#endif
+#endif
+
 // Convenience definition for whether any inline assembler emitter is enabled
 #define MICROPY_EMIT_INLINE_ASM (MICROPY_EMIT_INLINE_THUMB || MICROPY_EMIT_INLINE_XTENSA || MICROPY_EMIT_INLINE_RV32)
 

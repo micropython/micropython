@@ -10,4 +10,4 @@ LDSCRIPT = mcu/arm/nrf51.ld
 
 SRC_BOARD_O = shared/runtime/gchelper_native.o shared/runtime/gchelper_thumb1.o
 
-MPY_CROSS_FLAGS += -march=armv7m
+MPY_CROSS_FLAGS += -march=armv6m

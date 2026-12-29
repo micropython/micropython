@@ -76,9 +76,11 @@ typedef struct _UART_t {
     volatile uint32_t STARTTX;  // 0x008
     volatile uint32_t r0[(0x108 - 0x008) / 4 - 1];
     volatile uint32_t RXDRDY;  // 0x108
-    volatile uint32_t r1[(0x500 - 0x108) / 4 - 1];
+    volatile uint32_t r1[(0x11c - 0x108) / 4 - 1];
+    volatile uint32_t TXDRDY;  // 0x11c
+    volatile uint32_t r2[(0x500 - 0x11c) / 4 - 1];
     volatile uint32_t ENABLE;   // 0x500
-    volatile uint32_t r2[(0x518 - 0x500) / 4 - 1];
+    volatile uint32_t r3[(0x518 - 0x500) / 4 - 1];
     volatile uint32_t RXD;      // 0x518
     volatile uint32_t TXD;      // 0x51c
 } UART_t;
@@ -105,7 +107,10 @@ int uart_rx_any(void) {
 
 void uart_tx_strn(const char *buf, size_t len) {
     for (size_t i = 0; i < len; ++i) {
+        UART0->TXDRDY = 0;
         UART0->TXD = buf[i];
+        while (!UART0->TXDRDY) {
+        }
     }
 }
 

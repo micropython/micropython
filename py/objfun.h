@@ -26,6 +26,8 @@
 #ifndef MICROPY_INCLUDED_PY_OBJFUN_H
 #define MICROPY_INCLUDED_PY_OBJFUN_H
 
+#include <string.h>
+
 #include "py/bc.h"
 #include "py/obj.h"
 
@@ -70,9 +72,21 @@ static inline mp_obj_t mp_obj_new_fun_viper(const void *fun_data, const mp_modul
     return MP_OBJ_FROM_PTR(o);
 }
 
+static inline uintptr_t mp_obj_fun_native_get_header_word(const mp_obj_fun_bc_t *fun_native, size_t index) {
+    // Read one of the machine words at the start of the native function data.
+    #if MICROPY_PY_PERSISTENT_PRELUDE_ALWAYS_ALIGNED
+    return ((const uintptr_t *)fun_native->bytecode)[index];
+    #else
+    // Frozen native code may not be word aligned.
+    uintptr_t word;
+    memcpy(&word, fun_native->bytecode + index * sizeof(uintptr_t), sizeof(uintptr_t));
+    return word;
+    #endif
+}
+
 static inline const uint8_t *mp_obj_fun_native_get_prelude_ptr(const mp_obj_fun_bc_t *fun_native) {
     // Obtain a pointer to the start of the function prelude, based on prelude_ptr_index.
-    uintptr_t prelude_ptr_index = ((uintptr_t *)fun_native->bytecode)[0];
+    uintptr_t prelude_ptr_index = mp_obj_fun_native_get_header_word(fun_native, 0);
     const uint8_t *prelude_ptr;
     if (prelude_ptr_index == 0) {
         prelude_ptr = (const uint8_t *)fun_native->child_table;
@@ -89,7 +103,7 @@ static inline void *mp_obj_fun_native_get_function_start(const mp_obj_fun_bc_t *
 
 static inline void *mp_obj_fun_native_get_generator_start(const mp_obj_fun_bc_t *fun_native) {
     // Obtain a pointer to the start of the generator executable machine code.
-    uintptr_t start_offset = ((uintptr_t *)fun_native->bytecode)[1];
+    uintptr_t start_offset = mp_obj_fun_native_get_header_word(fun_native, 1);
     return MICROPY_MAKE_POINTER_CALLABLE((void *)(fun_native->bytecode + start_offset));
 }
 
