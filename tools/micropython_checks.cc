@@ -49,6 +49,10 @@ register_pragma (void *event_data, void *data) {
     c_register_pragma_with_expansion("MPCHECKS", "mpprint_support_ll", handle_supportll);
 }
 
+static void
+register_define (void *event_data, void *data) {
+    cpp_define(parse_in, "__MPCHECKS__=1");
+}
 
 struct micropython_checks : gimple_opt_pass {
     micropython_checks(gcc::context *ctx)
@@ -365,6 +369,9 @@ int plugin_init(struct plugin_name_args *plugin_info,
     register_callback(plugin_info->base_name,
                       /* event */ PLUGIN_PRAGMAS,
                       /* callback */ register_pragma, /* user_data */ NULL);
+    register_callback(plugin_info->base_name,
+                      /* event */ PLUGIN_START_UNIT,
+                      /* callback */ register_define, /* user_data */ NULL);
 
     struct register_pass_info pass_info;
 

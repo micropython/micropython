@@ -2547,7 +2547,7 @@ typedef time_t mp_timestamp_t;
 #endif
 #endif
 
-#if __GNUC__ >= 12 && MICOPY_PRINTF_LL_FORMAT
+#if MICOPY_PRINTF_LL_FORMAT && defined(__MPCHECKS__)
 #pragma MPCHECKS mpprint_support_ll
 #endif
 
