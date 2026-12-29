@@ -272,5 +272,11 @@ rm :package
 mpremote: rm -r not permitted on /remote directory
 expect error
 -----
+Local directory ${TMP}/guard is mounted at /remote
+rm :.
+mpremote: rm -r not permitted on /remote directory
+expect error
+keep.py
+-----
 expect error: 2
 -----
