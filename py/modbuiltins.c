@@ -459,6 +459,10 @@ static mp_obj_t mp_builtin_repr(mp_obj_t o_in) {
 MP_DEFINE_CONST_FUN_OBJ_1(mp_builtin_repr_obj, mp_builtin_repr);
 
 static mp_obj_t mp_builtin_round(size_t n_args, const mp_obj_t *args) {
+    // Treat round(x, None) as round(x), matching CPython.
+    if (n_args == 2 && args[1] == mp_const_none) {
+        n_args = 1;
+    }
     mp_obj_t o_in = args[0];
     if (mp_obj_is_int(o_in)) {
         if (n_args <= 1) {
