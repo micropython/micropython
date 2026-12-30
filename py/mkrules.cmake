@@ -338,3 +338,28 @@ if(UPDATE_SUBMODULES AND GIT_SUBMODULES)
         message(FATAL_ERROR "Submodule update failed")
     endif()
 endif()
+
+# Configure plugin, if available.
+#
+# Note: This logic has a Makefile equivalent in py/compilerplugin.mk
+if(NOT DEFINED MICROPY_USE_COMPILER_PLUGIN)
+set(MICROPY_USE_COMPILER_PLUGIN "auto")
+endif()
+
+execute_process(
+    COMMAND python ${MICROPY_DIR}/tools/build_compiler_plugin.py
+    --compiler ${CMAKE_C_COMPILER} --build-dir ${CMAKE_CURRENT_BINARY_DIR} --mode ${MICROPY_USE_COMPILER_PLUGIN} --print-plugin-name --build-plugin
+    OUTPUT_VARIABLE MICROPY_CHECKS_PLUGIN
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE ret)
+if(ret AND NOT ret EQUAL 0)
+    message(FATAL_ERROR "Bad exit status")
+endif()
+
+if(NOT MICROPY_CHECKS_PLUGIN MATCHES "^$")
+    target_compile_options(${MICROPY_TARGET} PRIVATE -fplugin=${MICROPY_CHECKS_PLUGIN})
+    message(STATUS "PLUGIN ${MICROPY_CHECKS_PLUGIN}")
+else()
+    message(STATUS "PLUGIN unavailable")
+endif()
+
