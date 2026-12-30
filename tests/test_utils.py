@@ -39,6 +39,8 @@ _VALID_REQUIREMENTS = (
     "asm-thumb-thumb2",
     "asm-thumb-vfp",
     "asm-xtensa",
+    "asm-xtensa-lx4",
+    "asm-xtensa-lx7",
     "asm-xtensa-windowed",
     "async",
     "bytearray",
