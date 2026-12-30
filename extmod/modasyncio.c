@@ -319,10 +319,20 @@ static MP_DEFINE_CONST_OBJ_TYPE(
 /******************************************************************************/
 // C-level asyncio module
 
+/******************************************************************************/
+// Wake the event loop if it waits for an event on another core.
+
+static mp_obj_t mod_asyncio_wake(void) {
+    MICROPY_INTERNAL_SEV();
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(mod_asyncio_wake_obj, mod_asyncio_wake);
+
 static const mp_rom_map_elem_t mp_module_asyncio_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR__asyncio) },
     { MP_ROM_QSTR(MP_QSTR_TaskQueue), MP_ROM_PTR(&task_queue_type) },
     { MP_ROM_QSTR(MP_QSTR_Task), MP_ROM_PTR(&task_type) },
+    { MP_ROM_QSTR(MP_QSTR_wake), MP_ROM_PTR(&mod_asyncio_wake_obj) },
 };
 static MP_DEFINE_CONST_DICT(mp_module_asyncio_globals, mp_module_asyncio_globals_table);
 

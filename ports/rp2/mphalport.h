@@ -66,11 +66,16 @@
         } \
     } while (0)
 
+// Wake the other core if it may be suspended in WFE.
+#define MICROPY_INTERNAL_SEV() mp_wake_other_core()
+
 extern int mp_interrupt_char;
 extern ringbuf_t stdin_ringbuf;
 
 // Port-specific function to create a wakeup interrupt after timeout_ms and enter WFE
 void mp_wfe_or_timeout(uint32_t timeout_ms);
+
+void mp_wake_other_core(void);
 
 uint32_t mp_thread_begin_atomic_section(void);
 void mp_thread_end_atomic_section(uint32_t);
