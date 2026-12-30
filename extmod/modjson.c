@@ -111,12 +111,11 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mod_json_dumps_obj, mod_json_dumps);
 
 // The function below implements a simple non-recursive JSON parser.
 //
-// The JSON specification is at http://www.ietf.org/rfc/rfc4627.txt
-// The parser here will parse any valid JSON and return the correct
-// corresponding Python object.  It allows through a superset of JSON, since it
-// doesn't care if brackets/braces are correctly paired, or whether strings
-// contain either non-printable characters or invalid unicode codepoints.  It
-// will raise a ValueError if the input is outside its specs.
+// The JSON specification is at http://www.ietf.org/rfc/rfc4627.txt The parser
+// here will parse any valid JSON and return the correct corresponding Python
+// object.  It allows through a superset of JSON, since it doesn't care whether
+// strings contain either non-printable characters or invalid unicode
+// codepoints.  It will raise a ValueError if the input is outside its specs.
 //
 // Most of the work is parsing the primitives (null, false, true, numbers,
 // strings).  It does 1 pass over the input stream.  It tries to be fast and
@@ -306,6 +305,11 @@ static mp_obj_t mod_json_load(mp_obj_t stream_obj) {
                 }
                 if (stack_key != MP_OBJ_NULL) {
                     // dict key with no value
+                    goto fail;
+                }
+                bool is_object = (stack_top_type == &mp_type_dict);
+                if ((is_object && cur == ']') || (!is_object && cur == '}')) {
+                    // mismatched compound object terminator
                     goto fail;
                 }
                 if (stack.len == 0) {

@@ -211,3 +211,25 @@ try:
     my_print(json.loads('{"a","b"}'))
 except ValueError:
     print("ValueError")
+
+# mismatched terminators
+try:
+    my_print(json.loads("[1,2}"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{"a":1]'))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('{"a":[1,2}}'))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads("[1,[2,3}]"))
+except ValueError:
+    print("ValueError")
+try:
+    my_print(json.loads('[1,{"a":2]]'))
+except ValueError:
+    print("ValueError")
