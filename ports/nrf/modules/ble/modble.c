@@ -33,6 +33,9 @@
 #include "led.h"
 #include "mpconfigboard.h"
 #include "ble_drv.h"
+#if MICROPY_PY_BLE_NUS
+#include "ble_uart.h"
+#endif
 
 /// \method enable()
 /// Enable BLE softdevice.
@@ -81,6 +84,34 @@ mp_obj_t ble_obj_address(void) {
     return mac_str;
 }
 
+#if MICROPY_PY_BLE_NUS
+/// \method repl_advertise([on])
+/// Get or set whether the BLE REPL advertises, so hosts can find it.
+static mp_obj_t ble_obj_repl_advertise(size_t n_args, const mp_obj_t *args) {
+    if (n_args == 0) {
+        return mp_obj_new_bool(ble_uart_advertising());
+    }
+    ble_uart_advertising_set(mp_obj_is_true(args[0]));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(ble_obj_repl_advertise_obj, 0, 1, ble_obj_repl_advertise);
+
+/// \method repl_disconnect()
+/// Disconnect a host connected to the BLE REPL.
+static mp_obj_t ble_obj_repl_disconnect(void) {
+    ble_uart_disconnect();
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_repl_disconnect_obj, ble_obj_repl_disconnect);
+
+/// \method repl_connected()
+/// Get whether a host is connected to the BLE REPL.
+static mp_obj_t ble_obj_repl_connected(void) {
+    return mp_obj_new_bool(ble_uart_connected());
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_repl_connected_obj, ble_obj_repl_connected);
+#endif
+
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_enable_obj, ble_obj_enable);
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_disable_obj, ble_obj_disable);
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_enabled_obj, ble_obj_enabled);
@@ -92,6 +123,11 @@ static const mp_rom_map_elem_t ble_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_disable),  MP_ROM_PTR(&ble_obj_disable_obj) },
     { MP_ROM_QSTR(MP_QSTR_enabled),  MP_ROM_PTR(&ble_obj_enabled_obj) },
     { MP_ROM_QSTR(MP_QSTR_address),  MP_ROM_PTR(&ble_obj_address_obj) },
+    #if MICROPY_PY_BLE_NUS
+    { MP_ROM_QSTR(MP_QSTR_repl_advertise), MP_ROM_PTR(&ble_obj_repl_advertise_obj) },
+    { MP_ROM_QSTR(MP_QSTR_repl_disconnect), MP_ROM_PTR(&ble_obj_repl_disconnect_obj) },
+    { MP_ROM_QSTR(MP_QSTR_repl_connected), MP_ROM_PTR(&ble_obj_repl_connected_obj) },
+    #endif
 };
 
 

@@ -34,6 +34,7 @@
 #include "py/runtime.h"
 #include "ble_drv.h"
 #include "nrf_sdm.h"
+#include "nrf_error.h"
 #include "ble_gap.h"
 #include "ble.h" // sd_ble_uuid_encode
 #include "drivers/flash.h"
@@ -242,6 +243,7 @@ uint32_t ble_drv_stack_enable(void) {
 
 void ble_drv_stack_disable(void) {
     sd_softdevice_disable();
+    m_adv_in_progress = false;
 }
 
 uint8_t ble_drv_stack_enabled(void) {
@@ -399,6 +401,10 @@ bool ble_drv_characteristic_add(ubluepy_characteristic_obj_t * p_char_obj) {
 
 bool ble_drv_advertise_data(ubluepy_advertise_data_t * p_adv_params) {
     SD_TEST_OR_ENABLE();
+
+    // Stop advertising first: the SoftDevice uses adv_data while it
+    // advertises, and does not take new advertising data until it stops.
+    ble_drv_advertise_stop();
 
     uint8_t byte_pos = 0;
 
@@ -616,8 +622,6 @@ bool ble_drv_advertise_data(ubluepy_advertise_data_t * p_adv_params) {
 #endif
     BLE_DRIVER_LOG("Set Adv data size: " UINT_FMT "\n", byte_pos);
 
-    ble_drv_advertise_stop();
-
 #if (BLUETOOTH_SD == 110)
     err_code = sd_ble_gap_adv_start(&m_adv_params);
 #else
@@ -639,16 +643,17 @@ void ble_drv_advertise_stop(void) {
         uint32_t err_code;
 
 #if (BLUETOOTH_SD == 110)
-        if ((err_code = sd_ble_gap_adv_stop()) != 0) {
-            mp_raise_msg_varg(&mp_type_OSError,
-                MP_ERROR_TEXT("Can not stop advertisement. status: 0x" HEX2_FMT), (uint16_t)err_code);
-        }
+        err_code = sd_ble_gap_adv_stop();
 #else
-        if ((err_code = sd_ble_gap_adv_stop(m_adv_handle)) != 0) {
+        err_code = sd_ble_gap_adv_stop(m_adv_handle);
+#endif
+        // NRF_ERROR_INVALID_STATE means advertising has already stopped,
+        // for example because a central connected and the event has not
+        // been handled yet.
+        if (err_code != 0 && err_code != NRF_ERROR_INVALID_STATE) {
             mp_raise_msg_varg(&mp_type_OSError,
                 MP_ERROR_TEXT("Can not stop advertisement. status: 0x" HEX2_FMT), (uint16_t)err_code);
         }
-#endif
     }
     m_adv_in_progress = false;
 }
