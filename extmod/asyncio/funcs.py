@@ -4,14 +4,17 @@
 from . import core
 
 
-async def _run(waiter, aw, /):
+async def _run(waiter_ref, aw, /):
     try:
         result = await aw
         status = True
     except BaseException as er:
         result = None
         status = er
-    if waiter.data is None:
+    # waiter_ref[0] is None if wait_for was cancelled externally and has already
+    # exited, in which case the waiter must not be cancelled a second time.
+    waiter = waiter_ref[0]
+    if waiter is not None and waiter.data is None:
         # The waiter is still waiting, cancel it.
         if waiter.cancel():
             # Waiter was cancelled by us, change its CancelledError to an instance of
@@ -27,7 +30,8 @@ async def wait_for(aw, /, timeout, sleep=core.sleep):
         return await aw
 
     # Run aw in a separate runner task that manages its exceptions.
-    runner_task = core.create_task(_run(core.cur_task, aw))
+    waiter_ref = [core.cur_task]
+    runner_task = core.create_task(_run(waiter_ref, aw))
 
     try:
         # Wait for the timeout to elapse.
@@ -36,6 +40,7 @@ async def wait_for(aw, /, timeout, sleep=core.sleep):
         status = er.value
         if status is None:
             # This wait_for was cancelled externally, so cancel aw and re-raise.
+            waiter_ref[0] = None
             runner_task.cancel()
             raise er
         elif status is True:
