@@ -408,6 +408,10 @@ int mp_print_float(const mp_print_t *print, mp_float_t f, char fmt, unsigned int
 }
 #endif
 
+void mp_putc(const mp_print_t *print, char c) {
+    print->print_strn(print->data, &c, 1);
+}
+
 int mp_printf(const mp_print_t *print, const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
