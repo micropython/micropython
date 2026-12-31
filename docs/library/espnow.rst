@@ -226,8 +226,8 @@ after reboot/reset). This reduces the reliability of receiving ESP-NOW messages
 `disconnect()<network.WLAN.disconnect>` after
 `active(True)<network.WLAN.active>`.
 
-.. method:: ESPNow.send(mac, msg[, sync])
-            ESPNow.send(msg)   (ESP32 only)
+.. method:: ESPNow.send(mac, msg[, sync], /)
+            ESPNow.send(msg, /)   (ESP32 only)
 
     Send the data contained in ``msg`` to the peer with given network ``mac``
     address. In the second form, ``mac=None`` and ``sync=True``. The peer must
