@@ -1970,10 +1970,11 @@ static mp_obj_t str_count(size_t n_args, const mp_obj_t *args) {
 
     GET_STR_DATA_LEN(args[0], haystack, haystack_len);
 
-    mp_int_t val;
-    byte needle_data;
     const byte *needle;
     size_t needle_len;
+    #if MICROPY_PY_BUILTINS_BYTES_COUNT_INT
+    mp_int_t val;
+    byte needle_data;
     if (self_type != &mp_type_str && mp_obj_get_int_maybe(args[1], &val)) {
         // Allow {bytes/bytearray}.count(int).
         #if MICROPY_FULL_CHECKS
@@ -1984,7 +1985,9 @@ static mp_obj_t str_count(size_t n_args, const mp_obj_t *args) {
         needle_data = val;
         needle = &needle_data;
         needle_len = 1;
-    } else {
+    } else
+    #endif
+    {
         // check argument type
         str_check_arg_type(self_type, args[1]);
         GET_STR_DATA_LEN(args[1], needle_tmp, needle_len_tmp);
