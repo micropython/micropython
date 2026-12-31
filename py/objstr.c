@@ -1619,12 +1619,39 @@ static vstr_t mp_obj_str_format_helper(const char *str, const char *top, int *ar
                 case 's': {
                     size_t slen;
                     const char *s = mp_obj_str_get_data(arg, &slen);
+                    #if MICROPY_PY_BUILTINS_STR_UNICODE
+                    if (mp_obj_is_str(args[0]) && mp_obj_is_str(arg)) {
+                        // Width and precision count characters, not UTF-8 bytes.
+                        size_t display_len = utf8_charlen((const byte *)s, slen);
+                        if (precision >= 0 && (size_t)precision < display_len) {
+                            const byte *p = (const byte *)s;
+                            for (int i = 0; i < precision; i++) {
+                                p = utf8_next_char(p);
+                            }
+                            slen = p - (const byte *)s;
+                            display_len = precision;
+                        }
+                        // mp_print_strn() pads based on byte length, so adjust the
+                        // width by the difference between byte and character lengths.
+                        if (width >= 0) {
+                            width += (int)(slen - display_len);
+                        }
+                    } else {
+                        if (precision < 0) {
+                            precision = slen;
+                        }
+                        if (slen > (size_t)precision) {
+                            slen = precision;
+                        }
+                    }
+                    #else
                     if (precision < 0) {
                         precision = slen;
                     }
                     if (slen > (size_t)precision) {
                         slen = precision;
                     }
+                    #endif
                     mp_print_strn(&print, s, slen, flags, fill, width);
                     break;
                 }
