@@ -81,7 +81,7 @@ static void set_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t
         mp_print_str(print, "frozenset(");
     }
     #endif
-    mp_print_str(print, "{");
+    mp_putc(print, '{');
     for (size_t i = 0; i < self->set.alloc; i++) {
         if (mp_set_slot_is_filled(&self->set, i)) {
             if (!first) {
@@ -91,10 +91,10 @@ static void set_print(const mp_print_t *print, mp_obj_t self_in, mp_print_kind_t
             mp_obj_print_helper(print, self->set.table[i], PRINT_REPR);
         }
     }
-    mp_print_str(print, "}");
+    mp_putc(print, '}');
     #if MICROPY_PY_BUILTINS_FROZENSET
     if (is_frozen) {
-        mp_print_str(print, ")");
+        mp_putc(print, ')');
     }
     #endif
 }

@@ -159,7 +159,7 @@ void pyb_thread_dump(const mp_print_t *print) {
             if (runable) {
                 mp_printf(print, " (runable)");
             }
-            mp_printf(print, "\n");
+            mp_putc(print, '\n');
         }
     }
 }

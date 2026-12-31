@@ -136,7 +136,7 @@ static void machine_pin_print(const mp_print_t *print, mp_obj_t self_in, mp_prin
             mp_uint_t af_idx = pin_get_af(self);
             mp_printf(print, ", alt=%d)", af_idx);
         } else {
-            mp_print_str(print, ")");
+            mp_putc(print, ')');
         }
     }
 }

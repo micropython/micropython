@@ -345,7 +345,7 @@ static void machine_pin_print(const mp_print_t *print, mp_obj_t self_in, mp_prin
     if (pull_qst != MP_QSTR_None) {
         mp_printf(print, ", pull=Pin.%q", pull_qst);
     }
-    mp_print_str(print, ")");
+    mp_putc(print, ')');
 }
 
 static mp_obj_t machine_pin_call(mp_obj_t self_in, size_t n_args, size_t n_kw, const mp_obj_t *args) {

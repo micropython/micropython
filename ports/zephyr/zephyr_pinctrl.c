@@ -55,7 +55,7 @@ static void zephyr_pinctrl_print(const mp_print_t *print, mp_obj_t self_in, mp_p
 
     mp_printf(print, "PinCtrl(");
     mp_obj_print_helper(print, self->pinmux, PRINT_STR);
-    mp_printf(print, ")");
+    mp_putc(print, ')');
 }
 
 static mp_obj_t zephyr_pinctrl_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *in_args) {

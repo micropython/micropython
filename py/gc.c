@@ -1579,9 +1579,9 @@ void gc_dump_alloc_table(const mp_print_t *print) {
                     c = 'm';
                     break;
             }
-            mp_printf(print, "%c", c);
+            mp_putc(print, c);
         }
-        mp_print_str(print, "\n");
+        mp_putc(print, '\n');
     }
     GC_EXIT();
 }

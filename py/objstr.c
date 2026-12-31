@@ -114,7 +114,7 @@ void mp_str_print_quoted(const mp_print_t *print, const byte *str_data, size_t s
     if (has_single_quote && !has_double_quote) {
         quote_char = '"';
     }
-    mp_printf(print, "%c", quote_char);
+    mp_putc(print, quote_char);
     for (const byte *s = str_data, *top = str_data + str_len; s < top; s++) {
         if (*s == quote_char) {
             mp_printf(print, "\\%c", quote_char);
@@ -124,7 +124,7 @@ void mp_str_print_quoted(const mp_print_t *print, const byte *str_data, size_t s
             // In strings, anything which is not ascii control character
             // is printed as is, this includes characters in range 0x80-0xff
             // (which can be non-Latin letters, etc.)
-            mp_printf(print, "%c", *s);
+            mp_putc(print, *s);
         } else if (*s == '\n') {
             mp_print_str(print, "\\n");
         } else if (*s == '\r') {
@@ -135,14 +135,14 @@ void mp_str_print_quoted(const mp_print_t *print, const byte *str_data, size_t s
             mp_printf(print, "\\x%02x", *s);
         }
     }
-    mp_printf(print, "%c", quote_char);
+    mp_putc(print, quote_char);
 }
 
 #if MICROPY_PY_JSON
 void mp_str_print_json(const mp_print_t *print, const byte *str_data, size_t str_len) {
     // for JSON spec, see http://www.ietf.org/rfc/rfc4627.txt
     // if we are given a valid utf8-encoded string, we will print it in a JSON-conforming way
-    mp_print_str(print, "\"");
+    mp_putc(print, '\"');
     const byte *s = str_data;
     const byte *top = str_data + str_len;
     #if MICROPY_OPT_JSON_PRINTING
@@ -164,7 +164,7 @@ void mp_str_print_json(const mp_print_t *print, const byte *str_data, size_t str
         #if !MICROPY_OPT_JSON_PRINTING
         } else if (*s >= 32) {
             // this will handle normal and utf-8 encoded chars
-            mp_printf(print, "%c", *s);
+            mp_putc(print, *s);
         #endif
         } else if (*s == '\n') {
             mp_print_str(print, "\\n");
@@ -182,7 +182,7 @@ void mp_str_print_json(const mp_print_t *print, const byte *str_data, size_t str
         print->print_strn(print->data, (const char *)run, s - run);
     }
     #endif
-    mp_print_str(print, "\"");
+    mp_putc(print, '\"');
 }
 #endif
 

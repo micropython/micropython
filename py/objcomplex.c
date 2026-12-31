@@ -48,7 +48,7 @@ static void complex_print(const mp_print_t *print, mp_obj_t o_in, mp_print_kind_
     const char *suffix;
     int flags = 0;
     if (o->real != 0) {
-        mp_print_str(print, "(");
+        mp_putc(print, '(');
         mp_print_float(print, o->real, 'g', 0, '\0', -1, MP_FLOAT_REPR_PREC);
         flags = PF_FLAG_SHOW_SIGN;
         suffix = "j)";

@@ -545,7 +545,7 @@ static void pyb_timer_channel_print(const mp_print_t *print, mp_obj_t self_in, m
         }
         mp_printf(print, ", %q=%u.%02u", MP_QSTR_duty_cycle, ch->duty_cycle / 100, ch->duty_cycle % 100);
     }
-    mp_printf(print, ")");
+    mp_putc(print, ')');
 }
 
 static mp_obj_t pyb_timer_channel_freq(size_t n_args, const mp_obj_t *args) {

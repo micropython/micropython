@@ -52,14 +52,14 @@ static void list_print(const mp_print_t *print, mp_obj_t o_in, mp_print_kind_t k
         item_separator = MP_PRINT_GET_EXT(print)->item_separator;
         #endif
     }
-    mp_print_str(print, "[");
+    mp_putc(print, '[');
     for (size_t i = 0; i < o->len; i++) {
         if (i > 0) {
             mp_print_str(print, item_separator);
         }
         mp_obj_print_helper(print, o->items[i], kind);
     }
-    mp_print_str(print, "]");
+    mp_putc(print, ']');
 }
 
 static mp_obj_t list_extend_from_iter(mp_obj_t list, mp_obj_t iterable) {

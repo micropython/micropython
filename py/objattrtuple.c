@@ -33,7 +33,7 @@
 static
 #endif
 void mp_obj_attrtuple_print_helper(const mp_print_t *print, const qstr *fields, mp_obj_tuple_t *o) {
-    mp_print_str(print, "(");
+    mp_putc(print, '(');
     for (size_t i = 0; i < o->len; i++) {
         if (i > 0) {
             mp_print_str(print, ", ");
@@ -41,7 +41,7 @@ void mp_obj_attrtuple_print_helper(const mp_print_t *print, const qstr *fields, 
         mp_printf(print, "%q=", fields[i]);
         mp_obj_print_helper(print, o->items[i], PRINT_REPR);
     }
-    mp_print_str(print, ")");
+    mp_putc(print, ')');
 }
 
 #endif

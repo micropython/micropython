@@ -191,7 +191,7 @@ static void *thread_entry(void *args_in) {
             // print exception out
             mp_printf(MICROPY_ERROR_PRINTER, "Unhandled exception in thread started by ");
             mp_obj_print_helper(MICROPY_ERROR_PRINTER, args->fun, PRINT_REPR);
-            mp_printf(MICROPY_ERROR_PRINTER, "\n");
+            mp_putc(MICROPY_ERROR_PRINTER, '\n');
             mp_obj_print_exception(MICROPY_ERROR_PRINTER, MP_OBJ_FROM_PTR(exc));
         }
     }

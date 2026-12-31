@@ -194,14 +194,14 @@ static void bluetooth_uuid_print(const mp_print_t *print, mp_obj_t self_in, mp_p
     mp_printf(print, "UUID(%s", self->type <= 4 ? "0x" : "'");
     for (int i = 0; i < self->type; ++i) {
         if (i == 4 || i == 6 || i == 8 || i == 10) {
-            mp_printf(print, "-");
+            mp_putc(print, '-');
         }
         mp_printf(print, "%02x", self->data[self->type - 1 - i]);
     }
     if (self->type == MP_BLUETOOTH_UUID_TYPE_128) {
-        mp_printf(print, "'");
+        mp_putc(print, '\'');
     }
-    mp_printf(print, ")");
+    mp_putc(print, ')');
 }
 
 static mp_int_t bluetooth_uuid_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {

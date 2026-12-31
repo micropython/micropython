@@ -43,7 +43,7 @@ void mp_warning(const char *category, const char *msg, ...) {
     va_list args;
     va_start(args, msg);
     mp_vprintf(MICROPY_ERROR_PRINTER, msg, args);
-    mp_print_str(MICROPY_ERROR_PRINTER, "\n");
+    mp_putc(MICROPY_ERROR_PRINTER, '\n');
     va_end(args);
 }
 

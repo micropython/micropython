@@ -242,7 +242,7 @@ static void machine_pin_print(const mp_print_t *print, mp_obj_t self_in, mp_prin
         mp_printf(print, "Pin(%q, mode=%q", self->name, mode_qst);
         #endif
     }
-    mp_printf(print, ")");
+    mp_putc(print, ')');
 }
 
 enum {

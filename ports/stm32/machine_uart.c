@@ -107,21 +107,21 @@ static void mp_machine_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_
         if (!(cr1 & USART_CR1_PCE)) {
             mp_print_str(print, "None");
         } else if (!(cr1 & USART_CR1_PS)) {
-            mp_print_str(print, "0");
+            mp_putc(print, '0');
         } else {
-            mp_print_str(print, "1");
+            mp_putc(print, '1');
         }
         uint32_t cr2 = self->uartx->CR2;
         mp_printf(print, ", stop=%u, flow=",
             ((cr2 >> USART_CR2_STOP_Pos) & 3) == 0 ? 1 : 2);
         uint32_t cr3 = self->uartx->CR3;
         if (!(cr3 & (USART_CR3_CTSE | USART_CR3_RTSE))) {
-            mp_print_str(print, "0");
+            mp_putc(print, '0');
         } else {
             if (cr3 & USART_CR3_RTSE) {
                 mp_print_str(print, "RTS");
                 if (cr3 & USART_CR3_CTSE) {
-                    mp_print_str(print, "|");
+                    mp_putc(print, '|');
                 }
             }
             if (cr3 & USART_CR3_CTSE) {
@@ -137,12 +137,12 @@ static void mp_machine_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_
         #if defined(STM32H7)
         mp_print_str(print, ", invert=");
         if (!(cr2 & (USART_CR2_TXINV | USART_CR2_RXINV))) {
-            mp_print_str(print, "0");
+            mp_putc(print, '0');
         } else {
             if (cr2 & USART_CR2_TXINV) {
                 mp_print_str(print, "INV_TX");
                 if (cr2 & USART_CR2_RXINV) {
-                    mp_print_str(print, "|");
+                    mp_putc(print, '|');
                 }
             }
             if (cr2 & USART_CR2_RXINV) {
@@ -150,7 +150,7 @@ static void mp_machine_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_
             }
         }
         #endif
-        mp_print_str(print, ")");
+        mp_putc(print, ')');
     }
 }
 

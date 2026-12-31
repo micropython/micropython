@@ -600,7 +600,7 @@ static void mp_machine_pwm_print(const mp_print_t *print, mp_obj_t self_in, mp_p
         if (self->lightsleep) {
             mp_printf(print, ", lightsleep=True");
         }
-        mp_printf(print, ")");
+        mp_putc(print, ')');
 
         #if MICROPY_ERROR_REPORTING > MICROPY_ERROR_REPORTING_NORMAL
         mp_printf(print, "  # duty=%.2f%%", 100.0 * get_duty_u16(self) / MAX_16_DUTY);
@@ -638,7 +638,7 @@ static void mp_machine_pwm_print(const mp_print_t *print, mp_obj_t self_in, mp_p
         }
         #endif
     } else {
-        mp_printf(print, ")");
+        mp_putc(print, ')');
     }
 }
 

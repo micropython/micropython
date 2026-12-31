@@ -52,7 +52,7 @@ static void mp_machine_pwm_print(const mp_print_t *print, mp_obj_t self_in, mp_p
         mp_printf(print, ", freq=%u, duty=%u",
             pwm_get_freq(self->channel), pwm_get_duty(self->channel));
     }
-    mp_printf(print, ")");
+    mp_putc(print, ')');
 }
 
 static void mp_machine_pwm_init_helper(machine_pwm_obj_t *self, size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {

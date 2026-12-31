@@ -72,9 +72,9 @@ static void closure_print(const mp_print_t *print, mp_obj_t o_in, mp_print_kind_
         } else {
             mp_obj_print_helper(print, o->closed[i], PRINT_REPR);
         }
-        mp_print_str(print, " ");
+        mp_putc(print, ' ');
     }
-    mp_print_str(print, ">");
+    mp_putc(print, '>');
 }
 #endif
 

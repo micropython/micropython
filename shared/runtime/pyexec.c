@@ -172,7 +172,7 @@ static int parse_compile_execute(const void *source, mp_parse_input_kind_t input
                     ret = (int)mp_obj_int_get_truncated(val);
                 } else {
                     mp_obj_print_helper(MICROPY_ERROR_PRINTER, val, PRINT_STR);
-                    mp_print_str(MICROPY_ERROR_PRINTER, "\n");
+                    mp_putc(MICROPY_ERROR_PRINTER, '\n');
                     ret = PYEXEC_UNHANDLED_EXCEPTION;
                 }
             } else {

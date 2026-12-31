@@ -837,7 +837,7 @@ void mp_prof_print_instr(const byte *ip, mp_code_state_t *code_state) {
         mp_obj_print_helper(&mp_plat_print, instruction->argobjex_cache, PRINT_REPR);
     }
 
-    mp_printf(&mp_plat_print, "\n");
+    mp_putc(&mp_plat_print, '\n');
 }
 
 #endif // MICROPY_PROF_INSTR_DEBUG_PRINT_ENABLE

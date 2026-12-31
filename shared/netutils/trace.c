@@ -165,6 +165,6 @@ void netutils_ethernet_trace(const mp_print_t *print, size_t len, const uint8_t 
         }
     }
     if (flags & NETUTILS_TRACE_NEWLINE) {
-        mp_printf(print, "\n");
+        mp_putc(print, '\n');
     }
 }

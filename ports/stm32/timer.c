@@ -756,7 +756,7 @@ static void pyb_timer_print(const mp_print_t *print, mp_obj_t self_in, mp_print_
             }
         }
         #endif
-        mp_print_str(print, ")");
+        mp_putc(print, ')');
     }
 }
 

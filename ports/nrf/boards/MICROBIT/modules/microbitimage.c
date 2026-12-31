@@ -45,19 +45,19 @@ static void microbit_image_print(const mp_print_t *print, mp_obj_t self_in, mp_p
     mp_printf(print, "Image(");
     if (kind == PRINT_STR)
         mp_printf(print, "\n    ");
-    mp_printf(print, "'");
+    mp_putc(print, '\'');
     for (int y = 0; y < imageHeight(self); ++y) {
         for (int x = 0; x < imageWidth(self); ++x) {
-            mp_printf(print, "%c", "0123456789"[imageGetPixelValue(self, x, y)]);
+            mp_putc(print, "0123456789"[imageGetPixelValue(self, x, y)]);
         }
-        mp_printf(print, ":");
+        mp_putc(print, ':');
         if (kind == PRINT_STR && y < imageHeight(self)-1)
             mp_printf(print, "'\n    '");
     }
-    mp_printf(print, "'");
+    mp_putc(print, '\'');
     if (kind == PRINT_STR)
-        mp_printf(print, "\n");
-    mp_printf(print, ")");
+        mp_putc(print, '\n');
+    mp_putc(print, ')');
 }
 
 uint8_t monochromeGetPixelValue(monochrome_5by5_t * p_mono, mp_int_t x, mp_int_t y) {

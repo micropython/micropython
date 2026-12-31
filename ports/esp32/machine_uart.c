@@ -219,21 +219,21 @@ static void mp_machine_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_
             mp_printf(print, "INV_TX");
             invert_mask &= ~UART_INV_TX;
             if (invert_mask) {
-                mp_printf(print, "|");
+                mp_putc(print, '|');
             }
         }
         if (invert_mask & UART_INV_RX) {
             mp_printf(print, "INV_RX");
             invert_mask &= ~UART_INV_RX;
             if (invert_mask) {
-                mp_printf(print, "|");
+                mp_putc(print, '|');
             }
         }
         if (invert_mask & UART_INV_RTS) {
             mp_printf(print, "INV_RTS");
             invert_mask &= ~UART_INV_RTS;
             if (invert_mask) {
-                mp_printf(print, "|");
+                mp_putc(print, '|');
             }
         }
         if (invert_mask & UART_INV_CTS) {
@@ -247,14 +247,14 @@ static void mp_machine_uart_print(const mp_print_t *print, mp_obj_t self_in, mp_
             mp_printf(print, "RTS");
             flow_mask &= ~UART_HW_FLOWCTRL_RTS;
             if (flow_mask) {
-                mp_printf(print, "|");
+                mp_putc(print, '|');
             }
         }
         if (flow_mask & UART_HW_FLOWCTRL_CTS) {
             mp_printf(print, "CTS");
         }
     }
-    mp_printf(print, ")");
+    mp_putc(print, ')');
 }
 
 static void mp_machine_uart_init_helper(machine_uart_obj_t *self, size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
