@@ -239,19 +239,21 @@ mp_obj_t mp_obj_list_append(mp_obj_t self_in, mp_obj_t arg) {
 
 static mp_obj_t list_extend(mp_obj_t self_in, mp_obj_t arg_in) {
     mp_check_self(mp_obj_is_type(self_in, &mp_type_list));
-    if (mp_obj_is_type(arg_in, &mp_type_list)) {
+    if (mp_obj_is_type(arg_in, &mp_type_list) || mp_obj_is_type(arg_in, &mp_type_tuple)) {
         mp_obj_list_t *self = MP_OBJ_TO_PTR(self_in);
-        mp_obj_list_t *arg = MP_OBJ_TO_PTR(arg_in);
+        size_t arg_len;
+        mp_obj_t *arg_items;
+        mp_obj_get_array(arg_in, &arg_len, &arg_items);
 
-        if (self->len + arg->len > self->alloc) {
+        if (self->len + arg_len > self->alloc) {
             // TODO: use alloc policy for "4"
-            self->items = m_renew(mp_obj_t, self->items, self->alloc, self->len + arg->len + 4);
-            self->alloc = self->len + arg->len + 4;
-            mp_seq_clear(self->items, self->len + arg->len, self->alloc, sizeof(*self->items));
+            self->items = m_renew(mp_obj_t, self->items, self->alloc, self->len + arg_len + 4);
+            self->alloc = self->len + arg_len + 4;
+            mp_seq_clear(self->items, self->len + arg_len, self->alloc, sizeof(*self->items));
         }
 
-        memcpy(self->items + self->len, arg->items, sizeof(mp_obj_t) * arg->len);
-        self->len += arg->len;
+        memcpy(self->items + self->len, self_in == arg_in ? self->items : arg_items, sizeof(mp_obj_t) * arg_len);
+        self->len += arg_len;
     } else {
         list_extend_from_iter(self_in, arg_in);
     }
