@@ -23,13 +23,12 @@ def ph_meld(h1, h2, /):
         h2.ph_next = None
         h2.ph_rightmost_parent = h1
         return h1
-    else:
-        h1.ph_next = h2.ph_child
-        h2.ph_child = h1
-        if h1.ph_next is None:
-            h2.ph_child_last = h1
-            h1.ph_rightmost_parent = h2
-        return h2
+    h1.ph_next = h2.ph_child
+    h2.ph_child = h1
+    if h1.ph_next is None:
+        h2.ph_child_last = h1
+        h1.ph_rightmost_parent = h2
+    return h2
 
 
 # pairing-heap pairing operation; amortised O(log N)
@@ -64,7 +63,7 @@ def ph_delete(heap, node, /):
         parent.ph_child = node.ph_next
         node.ph_next = None
         return heap
-    elif node is parent.ph_child:
+    if node is parent.ph_child:
         child = node.ph_child
         next = node.ph_next
         node.ph_child = None
@@ -103,7 +102,7 @@ class TaskQueue:
         assert v.ph_child is None
         assert v.ph_next is None
         v.data = None
-        v.ph_key = key if key is not None else core.ticks()
+        v.ph_key = core.ticks() if key is None else key
         self.heap = ph_meld(v, self.heap)
 
     def pop(self, /):
@@ -142,14 +141,13 @@ class Task:
         return self
 
     def __next__(self, /):
-        if not self.state:
-            # Task finished, raise return value to caller so it can continue.
-            raise self.data
-        else:
+        if self.state:
             # Put calling task on waiting queue.
             self.state.push(core.cur_task)
             # Set calling task's data to this task that it waits on, to double-link it.
             core.cur_task.data = self
+        # Task finished, raise return value to caller so it can continue.
+        raise self.data
 
     def done(self, /):
         return not self.state

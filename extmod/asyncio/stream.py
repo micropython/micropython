@@ -153,10 +153,9 @@ class Server:
                 if self.state:
                     # If the server was explicitly closed, ignore the cancellation.
                     return
-                else:
-                    # Otherwise e.g. the parent task was cancelled, propagate
-                    # cancellation.
-                    raise er
+                # Otherwise e.g. the parent task was cancelled, propagate
+                # cancellation.
+                raise er
             try:
                 s2, addr = s.accept()
             except:

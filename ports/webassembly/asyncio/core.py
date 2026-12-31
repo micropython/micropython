@@ -38,13 +38,12 @@ class SingletonGenerator:
         return self
 
     def __next__(self):
-        if self.state is not None:
-            _task_queue.push(cur_task, self.state)
-            self.state = None
-            return None
-        else:
+        if self.state is None:
             self.exc.__traceback__ = None
             raise self.exc
+        _task_queue.push(cur_task, self.state)
+        self.state = None
+        return None
 
 
 # Pause task execution for the given time (integer in milliseconds, MicroPython extension)
@@ -174,15 +173,15 @@ def _run_iter_body():
         try:
             # Continue running the coroutine, it's responsible for rescheduling itself
             exc = t.data
-            if not exc:
-                t.coro.send(None)
-            else:
+            if exc:
                 # If the task is finished and on the run queue and gets here, then it
                 # had an exception and was not await'ed on.  Throwing into it now will
                 # raise StopIteration and the code below will catch this and run the
                 # call_exception_handler function.
                 t.data = None
                 t.coro.throw(exc)
+            else:
+                t.coro.send(None)
         except excs_all as er:
             # Check the task is not on any event queue
             assert t.data is None

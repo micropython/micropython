@@ -11,14 +11,13 @@ async def _run(waiter, aw, /):
     except BaseException as er:
         result = None
         status = er
-    if waiter.data is None:
-        # The waiter is still waiting, cancel it.
-        if waiter.cancel():
-            # Waiter was cancelled by us, change its CancelledError to an instance of
-            # CancelledError that contains the status and result of waiting on aw.
-            # If the wait_for task subsequently gets cancelled externally then this
-            # instance will be reset to a CancelledError instance without arguments.
-            waiter.data = core.CancelledError(status, result)
+    # The waiter is still waiting, cancel it.
+    if waiter.data is None and waiter.cancel():
+        # Waiter was cancelled by us, change its CancelledError to an instance of
+        # CancelledError that contains the status and result of waiting on aw.
+        # If the wait_for task subsequently gets cancelled externally then this
+        # instance will be reset to a CancelledError instance without arguments.
+        waiter.data = core.CancelledError(status, result)
 
 
 async def wait_for(aw, /, timeout, sleep=core.sleep):
@@ -38,12 +37,11 @@ async def wait_for(aw, /, timeout, sleep=core.sleep):
             # This wait_for was cancelled externally, so cancel aw and re-raise.
             runner_task.cancel()
             raise er
-        elif status is True:
+        if status is True:
             # aw completed successfully and cancelled the sleep, so return aw's result.
             return er.args[1]
-        else:
-            # aw raised an exception, propagate it out to the caller.
-            raise status
+        # aw raised an exception, propagate it out to the caller.
+        raise status
 
     if aw.done():
         er = aw.data
@@ -79,14 +77,14 @@ def gather(*aws, return_exceptions=False):
             # woke the main gather task (via this done function), or if the main
             # gather task was cancelled externally.
             return
-        elif not return_exceptions and not isinstance(er, StopIteration):
-            # A sub-task raised an exception, indicate that to the gather task.
-            state = er
-        else:
+        if return_exceptions or isinstance(er, StopIteration):
             state -= 1
             if state:
                 # Still some sub-tasks running.
                 return
+        else:
+            # A sub-task raised an exception, indicate that to the gather task.
+            state = er
         # Gather waiting is done, schedule the main gather task.
         core._task_queue.push(gather_task)
 
@@ -100,16 +98,16 @@ def gather(*aws, return_exceptions=False):
             # Task is running, register the callback to call when the task is done.
             ts[i].state = done
             state += 1
-        elif not ts[i].state:
+        elif ts[i].state:
+            # Task being waited on, gather not currently supported for this case.
+            raise RuntimeError("can't gather")
+        else:
             # Task finished already.
             if not isinstance(ts[i].data, StopIteration):
                 # Task finished by raising an exception.
                 if not return_exceptions:
                     # Do not run this gather at all.
                     state = -len(ts)
-        else:
-            # Task being waited on, gather not currently supported for this case.
-            raise RuntimeError("can't gather")
 
     # Set the state for execution of the gather.
     gather_task = core.cur_task
