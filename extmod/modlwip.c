@@ -735,7 +735,11 @@ static mp_uint_t lwip_raw_udp_receive(lwip_socket_obj_t *socket, byte *buf, mp_u
         *_errno = error_lookup_table[-socket->state]; \
         return MP_STREAM_ERROR; \
     } \
-    assert(socket->pcb.tcp);
+    if (socket->pcb.tcp == NULL) { \
+        /* STATE_PEER_RST_HANDLED: non-negative state, no pcb */ \
+        *_errno = MP_ENOTCONN; \
+        return MP_STREAM_ERROR; \
+    }
 
 // Version of above for use when lock is held
 #define STREAM_ERROR_CHECK_WITH_LOCK(socket) \
@@ -1287,7 +1291,8 @@ static MP_DEFINE_CONST_FUN_OBJ_2(lwip_socket_connect_obj, lwip_socket_connect);
 static void lwip_socket_check_connected(lwip_socket_obj_t *socket) {
     if (socket->pcb.tcp == NULL) {
         // not connected
-        int _errno = error_lookup_table[-socket->state];
+        // In STATE_PEER_RST_HANDLED the state is not an index into error_lookup_table.
+        int _errno = socket->state < 0 ? error_lookup_table[-socket->state] : MP_ENOTCONN;
         socket->state = _ERR_BADF;
         mp_raise_OSError(_errno);
     }
