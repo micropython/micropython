@@ -260,6 +260,8 @@ mp_obj_t mp_obj_equal_not_equal(mp_binary_op_t op, mp_obj_t o1, mp_obj_t o2) {
         }
     }
 
+    mp_cstack_check();
+
     // generic type, call binary_op(MP_BINARY_OP_EQUAL)
     while (pass_number < 2) {
         const mp_obj_type_t *type = mp_obj_get_type(o1);
