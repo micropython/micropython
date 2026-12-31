@@ -1,0 +1,25 @@
+{
+    "deploy": [
+        "../deploy.md"
+    ],
+    "deploy_options": {
+        "flash_offset": "0x2000"
+    },
+    "docs": "https://docs.waveshare.com/ESP32-P4-WIFI6-DB",
+    "features": [
+        "Audio Codec",
+        "BLE",
+        "Dual-core",
+        "External Flash",
+        "External RAM",
+        "USB-C",
+        "WiFi",
+        "microSD"
+    ],
+    "images": [],
+    "mcu": "esp32p4",
+    "product": "ESP32-P4-WIFI6-DB",
+    "thumbnail": "",
+    "url": "https://www.waveshare.com/esp32-p4-wifi6-db.htm",
+    "vendor": "Waveshare"
+}

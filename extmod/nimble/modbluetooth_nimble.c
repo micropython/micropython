@@ -527,11 +527,14 @@ static int central_gap_event_cb(struct ble_gap_event *event, void *arg) {
 
 #include "transport/uart/ble_hci_uart.h"
 
-void mp_bluetooth_nimble_port_hci_init(void) {
+int mp_bluetooth_nimble_port_hci_init(void) {
     DEBUG_printf("mp_bluetooth_nimble_port_hci_init (nimble default)\n");
     // This calls mp_bluetooth_hci_uart_init (via ble_hci_uart_init --> hal_uart_config --> mp_bluetooth_hci_uart_init).
     ble_hci_uart_init();
-    mp_bluetooth_hci_controller_init();
+    if (mp_bluetooth_hci_controller_init() != 0) {
+        return MP_EIO;
+    }
+    return 0;
 }
 
 void mp_bluetooth_nimble_port_hci_deinit(void) {
@@ -608,7 +611,11 @@ int mp_bluetooth_init(void) {
 
     // Allow port (ESP32) to override NimBLE's HCI init.
     // Otherwise default implementation above calls ble_hci_uart_init().
-    mp_bluetooth_nimble_port_hci_init();
+    int ret = mp_bluetooth_nimble_port_hci_init();
+    if (ret != 0) {
+        mp_bluetooth_deinit();
+        return ret;
+    }
 
     // Static initialization is complete, can start processing events.
     mp_bluetooth_nimble_ble_state = MP_BLUETOOTH_NIMBLE_BLE_STATE_WAITING_FOR_SYNC;

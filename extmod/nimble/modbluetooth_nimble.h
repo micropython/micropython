@@ -75,7 +75,7 @@ extern volatile int mp_bluetooth_nimble_ble_state;
 // (default implementations provided by modbluetooth_nimble.c)
 
 // Tell the port to init the UART and start the HCI controller.
-void mp_bluetooth_nimble_port_hci_init(void);
+int mp_bluetooth_nimble_port_hci_init(void);
 
 // Tell the port to deinit the UART and shutdown the HCI controller.
 void mp_bluetooth_nimble_port_hci_deinit(void);
