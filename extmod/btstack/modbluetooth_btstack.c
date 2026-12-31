@@ -193,6 +193,52 @@ static bool controller_static_addr_available = false;
 static const uint8_t read_static_address_command_complete_prefix[] = { 0x0e, 0x1b, 0x01, 0x09, 0xfc };
 #endif
 
+#if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+#include "btstack_tlv.h"
+#include "ble/le_device_db_tlv.h"
+
+// Pass BTstack tags to the standard MicroPython secret callbacks. The
+// application caches these in RAM and flushes them outside the BLE IRQ.
+#define BTSTACK_SECRET_TYPE (0x80)
+
+static int picoware_tlv_get(void *ctx, uint32_t tag, uint8_t *buf, uint32_t size) {
+    (void)ctx;
+    uint8_t key[4];
+    little_endian_store_32(key, 0, tag);
+    const uint8_t *data;
+    size_t len;
+    if (!mp_bluetooth_gap_on_get_secret(BTSTACK_SECRET_TYPE, 0, key, sizeof(key), &data, &len)) {
+        return 0;
+    }
+    if (buf) {
+        if (len != size) {
+            return 0;
+        }
+        memcpy(buf, data, len);
+    }
+    return len;
+}
+
+static int picoware_tlv_store(void *ctx, uint32_t tag, const uint8_t *data, uint32_t size) {
+    (void)ctx;
+    uint8_t key[4];
+    little_endian_store_32(key, 0, tag);
+    return mp_bluetooth_gap_on_set_secret(BTSTACK_SECRET_TYPE, key, sizeof(key), data, size) ? 0 : -1;
+}
+
+static void picoware_tlv_delete(void *ctx, uint32_t tag) {
+    picoware_tlv_store(ctx, tag, NULL, 0);
+}
+
+static const btstack_tlv_t picoware_tlv = {
+    .get_tag = picoware_tlv_get,
+    .store_tag = picoware_tlv_store,
+    .delete_tag = picoware_tlv_delete,
+};
+
+static uint16_t pending_just_works = HCI_CON_HANDLE_INVALID;
+#endif
+
 static void btstack_packet_handler_generic(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size) {
     (void)channel;
     (void)size;
@@ -272,6 +318,12 @@ static void btstack_packet_handler_generic(uint8_t packet_type, uint16_t channel
         DEBUG_printf("  --> btstack # conns changed\n");
     } else if (event_type == HCI_EVENT_VENDOR_SPECIFIC) {
         DEBUG_printf("  --> hci vendor specific\n");
+    #if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+    } else if (event_type == SM_EVENT_JUST_WORKS_REQUEST) {
+        // No number to compare. Wait for explicit approval from the application.
+        pending_just_works = sm_event_just_works_request_get_handle(packet);
+        mp_bluetooth_gap_on_passkey_action(pending_just_works, MP_BLUETOOTH_PASSKEY_ACTION_NONE, 0);
+    #endif
     } else if (event_type == SM_EVENT_AUTHORIZATION_RESULT ||
                event_type == SM_EVENT_PAIRING_COMPLETE ||
                // event_type == GAP_EVENT_DEDICATED_BONDING_COMPLETED || // No conn_handle
@@ -294,6 +346,12 @@ static void btstack_packet_handler_generic(uint8_t packet_type, uint16_t channel
         }
 
         hci_connection_t *hci_con = hci_connection_for_handle(conn_handle);
+        if (!hci_con) {
+            return;
+        }
+        if (pending_just_works == conn_handle && event_type == SM_EVENT_PAIRING_COMPLETE) {
+            pending_just_works = HCI_CON_HANDLE_INVALID;
+        }
         sm_connection_t *desc = &hci_con->sm_connection;
         mp_bluetooth_gatts_on_encryption_update(conn_handle,
             desc->sm_connection_encrypted,
@@ -304,6 +362,11 @@ static void btstack_packet_handler_generic(uint8_t packet_type, uint16_t channel
     } else if (event_type == HCI_EVENT_DISCONNECTION_COMPLETE) {
         DEBUG_printf("  --> hci disconnect complete\n");
         uint16_t conn_handle = hci_event_disconnection_complete_get_connection_handle(packet);
+        #if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+        if (pending_just_works == conn_handle) {
+            pending_just_works = HCI_CON_HANDLE_INVALID;
+        }
+        #endif
         const hci_connection_t *conn = hci_connection_for_handle(conn_handle);
         uint16_t irq_event;
         if (conn == NULL || conn->role == 0) {
@@ -371,6 +434,12 @@ static void btstack_packet_handler_generic(uint8_t packet_type, uint16_t channel
         DEBUG_printf("  --> hci event type: unknown (0x%02x)\n", event_type);
     }
 }
+
+#if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+static btstack_packet_callback_registration_t sm_event_callback_registration = {
+    .callback = &btstack_packet_handler_generic
+};
+#endif
 
 static btstack_packet_callback_registration_t hci_event_callback_registration = {
     .callback = &btstack_packet_handler_generic
@@ -585,6 +654,11 @@ static void deinit_stack(void) {
     mp_bluetooth_btstack_state = MP_BLUETOOTH_BTSTACK_STATE_OFF;
 
     // Deinitialise BTstack components.
+    #if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+    sm_remove_event_handler(&sm_event_callback_registration);
+    btstack_tlv_set_instance(NULL, NULL);
+    pending_just_works = HCI_CON_HANDLE_INVALID;
+    #endif
     sm_deinit();
     l2cap_deinit();
     hci_deinit();
@@ -623,8 +697,17 @@ int mp_bluetooth_init(void) {
     mp_bluetooth_btstack_state = MP_BLUETOOTH_BTSTACK_STATE_STARTING;
 
     l2cap_init();
+    #if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+    btstack_tlv_set_instance(&picoware_tlv, NULL);
+    le_device_db_tlv_configure(&picoware_tlv, NULL);
+    #endif
     le_device_db_init();
     sm_init();
+    #if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+    sm_add_event_handler(&sm_event_callback_registration);
+    // Let BTstack generate and restore its per-device root keys via TLV.
+    sm_allow_ltk_reconstruction_without_le_device_db_entry(false);
+    #else
 
     // Set blank ER/IR keys to suppress BTstack warning.
     // TODO handle this correctly.
@@ -632,6 +715,7 @@ int mp_bluetooth_init(void) {
     memset(dummy_key, 0, sizeof(dummy_key));
     sm_set_er(dummy_key);
     sm_set_ir(dummy_key);
+    #endif
 
     #if MICROPY_PY_BLUETOOTH_ENABLE_GATT_CLIENT
     gatt_client_init();
@@ -898,7 +982,7 @@ int mp_bluetooth_gatts_register_service_begin(bool append) {
         assert(handle == BTSTACK_GAP_DEVICE_NAME_HANDLE);
 
         att_db_util_add_service_uuid16(0x1801);
-        att_db_util_add_characteristic_uuid16(0x2a05, ATT_PROPERTY_READ, ATT_SECURITY_NONE, ATT_SECURITY_NONE, NULL, 0);
+        att_db_util_add_characteristic_uuid16(0x2a05, ATT_PROPERTY_INDICATE, ATT_SECURITY_NONE, ATT_SECURITY_NONE, NULL, 0);
     }
 
     return 0;
@@ -1267,6 +1351,15 @@ int mp_bluetooth_gap_pair(uint16_t conn_handle) {
 
 int mp_bluetooth_gap_passkey(uint16_t conn_handle, uint8_t action, mp_int_t passkey) {
     DEBUG_printf("mp_bluetooth_gap_passkey: conn_handle=%d action=%d passkey=%d\n", conn_handle, action, (int)passkey);
+    if (action == MP_BLUETOOTH_PASSKEY_ACTION_NONE && conn_handle != HCI_CON_HANDLE_INVALID && pending_just_works == conn_handle) {
+        pending_just_works = HCI_CON_HANDLE_INVALID;
+        if (passkey) {
+            sm_just_works_confirm(conn_handle);
+        } else {
+            sm_bonding_decline(conn_handle);
+        }
+        return 0;
+    }
     return MP_EOPNOTSUPP;
 }
 
