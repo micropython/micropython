@@ -6,3 +6,8 @@ tests = [
 ]
 for t in tests:
     print(round(t))
+
+# round(x, None) is equivalent to round(x)
+print(round(0, None))
+print(round(1, None))
+print(round(-1, None))

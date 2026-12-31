@@ -33,3 +33,8 @@ for val in (float("inf"), float("nan")):
         round(val)
     except (ValueError, OverflowError) as e:
         print(type(e))
+
+# round(x, None) is equivalent to round(x)
+print(round(2.675, None))
+print(round(0.0, None))
+print(round(-1.4, None))
