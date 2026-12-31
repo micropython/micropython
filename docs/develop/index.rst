@@ -27,3 +27,4 @@ MicroPython to a new platform and implementing a core MicroPython library.
    support_tiers.rst
    security.rst
    releaseandversioning.rst
+   sbom.rst
