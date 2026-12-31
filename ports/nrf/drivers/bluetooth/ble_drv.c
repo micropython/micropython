@@ -176,7 +176,10 @@ uint32_t ble_drv_stack_enable(void) {
     ble_enable_params.gatts_enable_params.service_changed  = 0;
 #else
     ble_cfg_t ble_conf;
-    uint32_t app_ram_start_cfg = 0x200039c0;
+    // Where the application's RAM starts, from the linker script: the
+    // SoftDevice gets everything below it
+    extern uint32_t _sd_ram;
+    uint32_t app_ram_start_cfg = 0x20000000 + (uint32_t)&_sd_ram;
     ble_conf.conn_cfg.conn_cfg_tag                     = BLE_DRV_CONN_CONFIG_TAG;
     ble_conf.conn_cfg.params.gap_conn_cfg.conn_count   = 2;
     ble_conf.conn_cfg.params.gap_conn_cfg.event_length = 3;
@@ -204,8 +207,8 @@ uint32_t ble_drv_stack_enable(void) {
 #if (BLUETOOTH_SD == 110)
     err_code = sd_ble_enable(&ble_enable_params);
 #else
-    uint32_t app_ram_start = 0x200039c0;
-    err_code = sd_ble_enable(&app_ram_start); // 8K SD headroom from linker script.
+    uint32_t app_ram_start = app_ram_start_cfg;
+    err_code = sd_ble_enable(&app_ram_start);
     BLE_DRIVER_LOG("BLE ram size: " UINT_FMT "\n", (uint16_t)app_ram_start);
 #endif
 
