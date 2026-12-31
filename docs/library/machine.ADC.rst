@@ -21,7 +21,7 @@ Example usage::
 Constructors
 ------------
 
-.. class:: ADC(id, *, sample_ns, atten)
+.. class:: ADC(id, *, atten, sample_ns, bits, average)
 
    Access the ADC associated with a source identified by *id*.  This
    *id* may be an integer (usually specifying a channel number), a
@@ -32,9 +32,19 @@ Constructors
    various aspects of the ADC.  If not given, these settings will take
    previous or default values.  The settings are:
 
-     - *sample_ns* is the sampling time in nanoseconds.
+     - *sample_ns* specifies the sampling time in nanoseconds. The range varies
+       between ports and MCUs. Availability: **Alif, MIMXRT, NRF, SAMD, STM32**
+
+     - *bits* specifies the ADC's raw bitwidth. The method ADC.read_us() will expand
+       the raw value to 16 bits, using the Taylor expansion. The supported value
+       for bits depend on the MCU type.  Availability: **ESP32, MIMXRT, SAMD, STM32**
+
+     - *average* specifies the number ADC results which are averaged by the ADC
+       hardware. The result will be scaled to 16 bits. The range and default
+       depend on the MCU type. Availability: **Alif, MIMXRT, SAMD**
 
      - *atten* specifies the input attenuation.
+       Availability: **ESP32**
 
 Methods
 -------
