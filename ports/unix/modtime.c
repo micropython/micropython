@@ -134,6 +134,10 @@ static mp_obj_t mod_time_gm_local_time(size_t n_args, const mp_obj_t *args, stru
         t = (time_t)timeutils_obj_get_timestamp(args[0]);
     }
     struct tm *tm = time_func(&t);
+    if (tm == NULL) {
+        // The year of this timestamp doesn't fit in struct tm.
+        mp_raise_msg(&mp_type_OverflowError, MP_ERROR_TEXT("timestamp out of range"));
+    }
 
     mp_obj_t ret = mp_obj_new_tuple(9, NULL);
 
