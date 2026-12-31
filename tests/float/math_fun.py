@@ -18,15 +18,17 @@ test_values_small = [
     1.23456,
     10.0,
 ]  # so we don't overflow 32-bit precision
+# includes large angles close to a multiple of pi/2, which need an accurate range reduction
+test_values_trig = test_values + [50044, 9900280]
 unit_range_test_values = [-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0]
 
 functions = [
     ("sqrt", sqrt, test_values),
     ("exp", exp, test_values_small),
     ("log", log, test_values),
-    ("cos", cos, test_values),
-    ("sin", sin, test_values),
-    ("tan", tan, test_values),
+    ("cos", cos, test_values_trig),
+    ("sin", sin, test_values_trig),
+    ("tan", tan, test_values_trig),
     ("acos", acos, unit_range_test_values),
     ("asin", asin, unit_range_test_values),
     ("atan", atan, test_values),
