@@ -273,17 +273,19 @@ static mp_int_t mp_machine_reset_cause(void) {
 #else
 #include "soc/lp_system_reg.h"
 #endif
-#if CONFIG_IDF_TARGET_ESP32S3
-#include "esp32s3/rom/usb/usb_dc.h"
-#include "esp32s3/rom/usb/usb_persist.h"
-#include "esp32s3/rom/usb/chip_usb_dw_wrapper.h"
+#if CONFIG_IDF_TARGET_ESP32S3 && MICROPY_HW_USB_CDC
+#include "tusb.h"
 #endif
 
 MP_NORETURN void machine_bootloader_rtc(void) {
     #if CONFIG_IDF_TARGET_ESP32S3 && MICROPY_HW_USB_CDC
+    // Stop TinyUSB before taking the PHY away from it: its interrupt must
+    // not fire on a controller that's no longer connected.
+    tud_deinit(TUD_OPT_RHPORT);
+    // The ROM loader talks via USB-Serial-JTAG. Don't set the ROM's USB
+    // persistence flags: they request USB-OTG DFU instead, and survive
+    // every reset except power-on.
     usb_usj_mode();
-    usb_dc_prepare_persist();
-    chip_usb_set_persist_flags(USBDC_BOOT_DFU);
     #endif
     #if !CONFIG_IDF_TARGET_ESP32P4
     REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
