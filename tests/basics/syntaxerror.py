@@ -98,8 +98,12 @@ test_syntax("f(1=2)")
 # non-keyword after keyword
 test_syntax("f(a=1, 2)")
 
-# doesn't error on MPy but should
-#test_syntax("f(1, i for i in i)")
+# generator expression must be parenthesized when the call contains a comma
+test_syntax("f(i for i in i,)")
+test_syntax("f(1, i for i in i)")
+test_syntax("f(i for i in i, 1)")
+test_syntax("f(a=1, i for i in i)")
+test_syntax("f(*a, i for i in i)")
 
 # all elements of dict/set must be pairs or singles
 test_syntax("{1:2, 3}")
