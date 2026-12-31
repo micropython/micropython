@@ -1198,7 +1198,7 @@ static void mp_print_char(const mp_print_t *print, mp_obj_t arg, unsigned int fl
     #endif
 }
 
-static vstr_t mp_obj_str_format_helper(const char *str, const char *top, int *arg_i, size_t n_args, const mp_obj_t *args, mp_map_t *kwargs, bool is_str) {
+static vstr_t mp_obj_str_format_helper(const char *str, const char *top, int *arg_i, size_t n_args, const mp_obj_t *args, mp_map_t *kwargs) {
     vstr_t vstr;
     mp_print_t print;
     vstr_init_print(&vstr, 16, &print);
@@ -1388,7 +1388,7 @@ static vstr_t mp_obj_str_format_helper(const char *str, const char *top, int *ar
 
             // recursively call the formatter to format any nested specifiers
             mp_cstack_check();
-            vstr_t format_spec_vstr = mp_obj_str_format_helper(format_spec, str, arg_i, n_args, args, kwargs, is_str);
+            vstr_t format_spec_vstr = mp_obj_str_format_helper(format_spec, str, arg_i, n_args, args, kwargs);
             const char *s = vstr_null_terminated_str(&format_spec_vstr);
             const char *stop = s + format_spec_vstr.len;
             if (isalignment(*s)) {
@@ -1619,10 +1619,10 @@ static vstr_t mp_obj_str_format_helper(const char *str, const char *top, int *ar
                 case 's': {
                     size_t slen;
                     const char *s = mp_obj_str_get_data(arg, &slen);
-                    size_t display_len = slen;
-                    if (is_str && mp_obj_is_str(arg)) {
+                    #if MICROPY_PY_BUILTINS_STR_UNICODE
+                    if (mp_obj_is_str(args[0]) && mp_obj_is_str(arg)) {
                         // Width and precision count characters, not UTF-8 bytes.
-                        display_len = utf8_charlen((const byte *)s, slen);
+                        size_t display_len = utf8_charlen((const byte *)s, slen);
                         if (precision >= 0 && (size_t)precision < display_len) {
                             const byte *p = (const byte *)s;
                             for (int i = 0; i < precision; i++) {
@@ -1631,6 +1631,11 @@ static vstr_t mp_obj_str_format_helper(const char *str, const char *top, int *ar
                             slen = p - (const byte *)s;
                             display_len = precision;
                         }
+                        // mp_print_strn() pads based on byte length, so adjust the
+                        // width by the difference between byte and character lengths.
+                        if (width >= 0) {
+                            width += (int)(slen - display_len);
+                        }
                     } else {
                         if (precision < 0) {
                             precision = slen;
@@ -1638,13 +1643,15 @@ static vstr_t mp_obj_str_format_helper(const char *str, const char *top, int *ar
                         if (slen > (size_t)precision) {
                             slen = precision;
                         }
-                        display_len = slen;
                     }
-                    // mp_print_strn() pads based on byte length, so adjust the width
-                    // by the difference between the byte and character lengths.
-                    if (width >= 0) {
-                        width += (int)(slen - display_len);
+                    #else
+                    if (precision < 0) {
+                        precision = slen;
                     }
+                    if (slen > (size_t)precision) {
+                        slen = precision;
+                    }
+                    #endif
                     mp_print_strn(&print, s, slen, flags, fill, width);
                     break;
                 }
@@ -1669,7 +1676,7 @@ mp_obj_t mp_obj_str_format(size_t n_args, const mp_obj_t *args, mp_map_t *kwargs
 
     GET_STR_DATA_LEN(args[0], str, len);
     int arg_i = 0;
-    vstr_t vstr = mp_obj_str_format_helper((const char *)str, (const char *)str + len, &arg_i, n_args, args, kwargs, mp_obj_is_str(args[0]));
+    vstr_t vstr = mp_obj_str_format_helper((const char *)str, (const char *)str + len, &arg_i, n_args, args, kwargs);
     return mp_obj_new_str_type_from_vstr(mp_obj_get_type(args[0]), &vstr);
 }
 MP_DEFINE_CONST_FUN_OBJ_KW(str_format_obj, 1, mp_obj_str_format);
