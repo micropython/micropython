@@ -205,8 +205,11 @@ mp_obj_t mp_seq_index_obj(const mp_obj_t *items, size_t len, size_t n_args, cons
 
 mp_obj_t mp_seq_count_obj(const mp_obj_t *items, size_t len, mp_obj_t value) {
     size_t count = 0;
+    bool small_int = mp_obj_is_small_int(value);
     for (size_t i = 0; i < len; i++) {
-        if (mp_obj_equal(items[i], value)) {
+        bool equal = small_int && mp_obj_is_small_int(items[i])
+            ? items[i] == value : mp_obj_equal(items[i], value);
+        if (equal) {
             count++;
         }
     }
