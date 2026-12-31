@@ -31,8 +31,10 @@
 #include <sys/time.h>
 #include "driver/gpio.h"
 #include "esp_heap_caps.h"
+#include "esp_heap_trace.h"
 #include "multi_heap.h"
 
+#include "py/mperrno.h"
 #include "py/nlr.h"
 #include "py/obj.h"
 #include "py/runtime.h"
@@ -327,6 +329,46 @@ static mp_obj_t bt_controller_mem_release(void) {
 static MP_DEFINE_CONST_FUN_OBJ_0(bt_controller_mem_release_obj, bt_controller_mem_release);
 #endif
 
+#if CONFIG_HEAP_TRACING_STANDALONE
+static heap_trace_record_t *records;
+
+static mp_obj_t esp32_idf_heap_trace_start(mp_obj_t trace_all, mp_obj_t num_records_arg) {
+    mp_int_t num_records = mp_obj_get_int(num_records_arg);
+    if (num_records < 1) {
+        mp_raise_OSError(MP_EINVAL);
+    }
+
+    void *new_recs = heap_caps_realloc(records, num_records * sizeof(heap_trace_record_t), MALLOC_CAP_INTERNAL);
+    if (!new_recs) {
+        mp_raise_OSError(MP_ENOMEM);
+    }
+    records = new_recs;
+
+    esp_err_t err = heap_trace_init_standalone(records, num_records);
+    if (err != ESP_OK) {
+        free(records);
+        records = NULL;
+        check_esp_err(err);
+    }
+
+    check_esp_err(heap_trace_start(mp_obj_is_true(trace_all) ? HEAP_TRACE_ALL : HEAP_TRACE_LEAKS));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(esp32_idf_heap_trace_start_obj, esp32_idf_heap_trace_start);
+
+static mp_obj_t esp32_idf_heap_trace_stop(mp_obj_t free_mem) {
+    check_esp_err(heap_trace_stop());
+    heap_trace_dump();
+    heap_trace_init_standalone(NULL, 0);
+    if (mp_obj_is_true(free_mem)) {
+        free(records);
+        records = NULL;
+    }
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(esp32_idf_heap_trace_stop_obj, esp32_idf_heap_trace_stop);
+#endif
+
 static const mp_rom_map_elem_t esp32_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_esp32) },
 
@@ -352,6 +394,10 @@ static const mp_rom_map_elem_t esp32_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_mcu_temperature), MP_ROM_PTR(&esp32_mcu_temperature_obj) },
     #endif
     { MP_ROM_QSTR(MP_QSTR_idf_heap_info), MP_ROM_PTR(&esp32_idf_heap_info_obj) },
+    #if CONFIG_HEAP_TRACING_STANDALONE
+    { MP_ROM_QSTR(MP_QSTR_idf_heap_trace_start), MP_ROM_PTR(&esp32_idf_heap_trace_start_obj) },
+    { MP_ROM_QSTR(MP_QSTR_idf_heap_trace_stop), MP_ROM_PTR(&esp32_idf_heap_trace_stop_obj) },
+    #endif
     #if CONFIG_FREERTOS_USE_TRACE_FACILITY
     { MP_ROM_QSTR(MP_QSTR_idf_task_info), MP_ROM_PTR(&esp32_idf_task_info_obj) },
     #endif

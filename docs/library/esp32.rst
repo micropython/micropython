@@ -759,3 +759,55 @@ For more details see Espressif's `ESP-IDF LDO documentation.
 .. method:: LDO.release()
 
     Release the LDO channel, disabling its voltage output. Create a new LDO object to re-enable the output.
+
+MicroPython Developer Functions
+-------------------------------
+
+These functions are intended to help developers of MicroPython itself, or very
+low-level debugging of C functionality in MicroPython.
+
+These functions are not compiled into any MicroPython builds by default. To
+enable them it's necessary to make a special build of MicroPython with a custom
+config.
+
+Heap Tracing
+~~~~~~~~~~~~
+
+Using these functions requires a custom build where the MicroPython ESP-IDF
+project is configured to enable `ESP-IDF heap tracing
+<https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/heap_debug.html#heap-tracing>`_
+in Standalone mode. If this config item is enabled then these functions will become available:
+
+.. function:: esp32.idf_heap_trace_start(trace_all, num_records, /)
+
+    Starts tracing ESP-IDF heap allocations, until `esp32.idf_heap_trace_stop()`
+    is called. Parameters:
+
+    - *trace_all*: If set to False (recommended) tracing is in "leak check" mode
+      and only records allocations which are not freed. If set to True, all
+      allocations are traced.
+    - *num_records*: Integer for the number of allocation records which can be
+      kept. If more allocations than this occur then some will not be recorded
+      and the tracing will be incomplete.
+
+    This function will allocate memory for the trace records from the ESP-IDF
+    heap when called. If not enough memory is available then it will raise
+    ``OSError`` with reason ``MP_ENOMEM``.
+
+.. function:: esp32.idf_heap_trace_stop(free_mem, /)
+
+   Stops tracing ESP-IDF heap allocations and dumps all trace records to ESP-IDF
+   stdout (usually the serial console). Parameters:
+
+   - *free_mem*: If True, the memory allocated by `esp32.idf_heap_trace_stop()`
+     is freed after the records are dumped. If False, the memory buffer is kept
+     for the next heap trace. Recommended to pass ``False`` here if executing
+     multiple heap traces, in order to avoid memory fragmentation from
+     allocating records each time.
+
+   .. note:: It is necessary to use addr2line with the MicroPython ELF file, or the
+             ``idf.py monitor`` tool, to decode the addresses in the heap trace
+             output into source code lines.
+
+   .. note:: This function logs to the ESP-IDF stdout, not the Python stdout -
+             so it won't send any heap trace information to the WebREPL, etc.
