@@ -24,9 +24,30 @@ from target_wiring import (
 )
 
 
+def port_deinit():
+    if sys.implementation._build == "ZEPHYR_RPI_PICO":
+        # WORKAROUND: clear stale DW intr mask
+        __import__("machine").mem32[0x40048030] = 0
+
+
 def config_pull_up():
     Pin(i2c_loopback_controller_kwargs["scl"], Pin.OPEN_DRAIN, Pin.PULL_UP)
     Pin(i2c_loopback_controller_kwargs["sda"], Pin.OPEN_DRAIN, Pin.PULL_UP)
+
+
+def config_pull_up_disable():
+    pass
+
+
+if hasattr(Pin, "board") and hasattr(Pin.board, "PULL_SCL"):
+
+    def config_pull_up():
+        Pin("PULL_SCL", Pin.OUT, value=1)
+        Pin("PULL_SDA", Pin.OUT, value=1)
+
+    def config_pull_up_disable():
+        Pin("PULL_SCL", Pin.ANALOG)
+        Pin("PULL_SDA", Pin.ANALOG)
 
 
 class TestMemory(unittest.TestCase):
@@ -41,7 +62,9 @@ class TestMemory(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        config_pull_up_disable()
         cls.i2c_target.deinit()
+        port_deinit()
 
     def test_scan(self):
         self.assertIn(ADDR, self.i2c.scan())
@@ -116,7 +139,9 @@ class TestMemoryIRQ(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        config_pull_up_disable()
         cls.i2c_target.deinit()
+        port_deinit()
 
     @unittest.skipIf(sys.platform == "esp32", "scan doesn't trigger IRQ_END_WRITE")
     def test_scan(self):
@@ -163,7 +188,9 @@ class TestPolling(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        config_pull_up_disable()
         cls.i2c_target.deinit()
+        port_deinit()
 
     def test_read(self):
         # Can't write data up front, must wait until IRQ_READ_REQ.
@@ -212,7 +239,9 @@ class TestIRQ(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        config_pull_up_disable()
         cls.i2c_target.deinit()
+        port_deinit()
 
     def test_scan(self):
         TestIRQ.num_events = 0

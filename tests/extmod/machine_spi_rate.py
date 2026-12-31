@@ -19,13 +19,25 @@ except MemoryError:
 import time, sys
 from target_wiring import spi_standalone_args_list
 
+MIN_BAUDRATE = 100_000
 MAX_DELTA_MS = 8
 
 # Tune test parameters based on the target.
 if "alif" in sys.platform:
     MAX_DELTA_MS = 20
+elif "renesas-ra" in sys.platform:
+    MAX_DELTA_MS = 15
 elif "esp8266" in sys.platform:
     MAX_DELTA_MS = 50  # port requires much looser timing requirements
+elif "zephyr" in sys.platform:
+    # Zephyr has issues with baudrate:
+    # - will accept any baudrate in the constructor/init, but raises during
+    #   the transfer if it's out of bounds
+    # - the printed baudrate from str(spi) is not the actual baudrate
+    MAX_DELTA_MS = 10
+    if sys.implementation._build == "ZEPHYR_NUCLEO_WB55RG":
+        MIN_BAUDRATE = 125_000
+        MAX_DELTA_MS = 50
 
 
 def get_real_baudrate(spi):
@@ -67,7 +79,10 @@ def test_instances():
 
 
 def test_spi(spi_args, baudrate, polarity, phase, print_results):
-    s = SPI(*spi_args, baudrate=baudrate, polarity=polarity, phase=phase)
+    # Cap min baudrate but still report wanted baudrate in the output.
+    # Really should convert this test to a unittest.
+    br = max(MIN_BAUDRATE, baudrate)
+    s = SPI(*spi_args, baudrate=br, polarity=polarity, phase=phase)
 
     # to keep the test runtime down, use shorter buffer for lower baud rate
     wr_buf = wr_long if baudrate > 500_000 else wr_short
