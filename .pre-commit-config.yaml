@@ -25,5 +25,6 @@ repos:
     hooks:
       - id: codespell
         name: Spellcheck for changed files (codespell)
+        stages: [pre-commit]
         additional_dependencies:
           - tomli
