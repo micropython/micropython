@@ -1070,18 +1070,14 @@ int mp_bluetooth_gatts_notify_indicate(uint16_t conn_handle, uint16_t value_hand
         }
     }
 
-    // Note: Confusingly, Nimble's notify/notify_custom and indicate/indicate_custom
-    // are "gattc" functions (even though they're used by peripherals, i.e. gatt servers).
-    // See https://www.mail-archive.com/dev@mynewt.apache.org/msg01293.html
-
     switch (gatts_op) {
         case MP_BLUETOOTH_GATTS_OP_NOTIFY:
-            err = ble_gattc_notify_custom(conn_handle, value_handle, om);
+            err = ble_gatts_notify_custom(conn_handle, value_handle, om);
             break;
         case MP_BLUETOOTH_GATTS_OP_INDICATE:
             // This will raise BLE_GAP_EVENT_NOTIFY_TX with a status when it is
             // acknowledged (or timeout/error).
-            err = ble_gattc_indicate_custom(conn_handle, value_handle, om);
+            err = ble_gatts_indicate_custom(conn_handle, value_handle, om);
             break;
     }
 
