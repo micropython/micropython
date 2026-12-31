@@ -1890,8 +1890,8 @@ static mp_obj_t str_replace(size_t n_args, const mp_obj_t *args) {
     GET_STR_DATA_LEN(args[1], old, old_len);
     GET_STR_DATA_LEN(args[2], new, new_len);
 
-    // old won't exist in str if it's longer, so nothing to replace
-    if (old_len > str_len) {
+    const byte *first_occurrence = find_subbytes(str, str_len, old, old_len, 1);
+    if (first_occurrence == NULL) {
         return args[0];
     }
 
@@ -1905,7 +1905,6 @@ static mp_obj_t str_replace(size_t n_args, const mp_obj_t *args) {
     for (;;) {
         size_t replaced_str_index = 0;
         size_t num_replacements_done = 0;
-        const byte *old_occurrence;
         const byte *offset_ptr = str;
         size_t str_len_remain = str_len;
         if (old_len == 0) {
@@ -1917,7 +1916,12 @@ static mp_obj_t str_replace(size_t n_args, const mp_obj_t *args) {
             replaced_str_index += new_len;
             num_replacements_done++;
         }
-        while (num_replacements_done != (size_t)max_rep && str_len_remain > 0 && (old_occurrence = find_subbytes(offset_ptr, str_len_remain, old, old_len, 1)) != NULL) {
+        while (num_replacements_done != (size_t)max_rep && str_len_remain > 0) {
+            const byte *old_occurrence = offset_ptr == str
+                ? first_occurrence : find_subbytes(offset_ptr, str_len_remain, old, old_len, 1);
+            if (old_occurrence == NULL) {
+                break;
+            }
             if (old_len == 0) {
                 old_occurrence += 1;
             }
@@ -1944,15 +1948,9 @@ static mp_obj_t str_replace(size_t n_args, const mp_obj_t *args) {
 
         if (data == NULL) {
             // first pass
-            if (num_replacements_done == 0) {
-                // no substr found, return original string
-                return args[0];
-            } else {
-                // substr found, allocate new string
-                vstr_init_len(&vstr, replaced_str_index);
-                data = (byte *)vstr.buf;
-                assert(data != NULL);
-            }
+            vstr_init_len(&vstr, replaced_str_index);
+            data = (byte *)vstr.buf;
+            assert(data != NULL);
         } else {
             // second pass, we are done
             break;
