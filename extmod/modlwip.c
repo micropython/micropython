@@ -754,67 +754,67 @@ static mp_uint_t lwip_tcp_send(lwip_socket_obj_t *socket, const byte *buf, mp_ui
 
     MICROPY_PY_LWIP_ENTER
 
-    // If the socket is still connecting then don't let data be written to it.
-    // Otherwise, get the number of available bytes in the output buffer.
-    u16_t available = 0;
-    if (socket->state != STATE_CONNECTING) {
-        available = tcp_sndbuf(socket->pcb.tcp);
-    }
-
-    if (available == 0) {
-        // Non-blocking socket
-        if (socket->timeout == 0) {
-            MICROPY_PY_LWIP_EXIT
-            *_errno = MP_EAGAIN;
-            return MP_STREAM_ERROR;
-        }
-
-        mp_uint_t start = mp_hal_ticks_ms();
+    // A write waits for two things: room in the send buffer, and memory for
+    // tcp_write to allocate its segments from.  tcp_write returns ERR_MEM when
+    // that memory runs out, and has then queued nothing.  A non-blocking socket
+    // gets EAGAIN instead of waiting for either, and a socket with a timeout
+    // gets ETIMEDOUT once it has passed since the start of the call.
+    mp_uint_t start = mp_hal_ticks_ms();
+    mp_uint_t mem_start = start;
+    u16_t min_available = 1;
+    u16_t write_len = 0;
+    err_t err;
+    for (;;) {
+        // If the socket is still connecting then don't let data be written to it.
+        // Otherwise, get the number of available bytes in the output buffer.
         // Assume that STATE_PEER_CLOSED may mean half-closed connection, where peer closed it
         // sending direction, but not receiving. Consequently, check for both STATE_CONNECTED
         // and STATE_PEER_CLOSED as normal conditions and still waiting for buffers to be sent.
         // If peer fully closed socket, we would have socket->state set to ERR_RST (connection
         // reset) by error callback.
-        // Avoid sending too small packets, so wait until at least 16 bytes available
-        while (socket->state == STATE_CONNECTING
-               || (socket->state >= STATE_CONNECTED && (available = tcp_sndbuf(socket->pcb.tcp)) < 16)) {
-            MICROPY_PY_LWIP_EXIT
-            if (socket->timeout != -1 && mp_hal_ticks_ms() - start > socket->timeout) {
-                *_errno = MP_ETIMEDOUT;
-                return MP_STREAM_ERROR;
-            }
-            poll_sockets();
-            MICROPY_PY_LWIP_REENTER
+        u16_t available = 0;
+        if (socket->state != STATE_CONNECTING) {
+            available = tcp_sndbuf(socket->pcb.tcp);
         }
+
+        if (available >= min_available) {
+            write_len = MIN(available, len);
+            err = tcp_write(socket->pcb.tcp, buf, write_len, TCP_WRITE_FLAG_COPY);
+            if (err != ERR_MEM) {
+                break;
+            }
+            // Keep ERR_MEM in err, so that the 10s limit below ends the send with
+            // ENOMEM and not with a count of bytes that were never queued.
+            err_t output_err = tcp_output(socket->pcb.tcp);
+            if (output_err != ERR_OK) {
+                err = output_err;
+                break;
+            }
+            // A socket with no timeout gives up after 10s without memory.
+            if (socket->timeout == -1 && mp_hal_ticks_ms() - mem_start > 10000U) {
+                break;
+            }
+        } else {
+            // Avoid sending too small packets, so wait until at least 16 bytes available
+            min_available = 16;
+            // Time spent waiting for room does not count towards the 10s limit.
+            mem_start = mp_hal_ticks_ms();
+        }
+
+        MICROPY_PY_LWIP_EXIT
+        if (socket->timeout == 0) {
+            *_errno = MP_EAGAIN;
+            return MP_STREAM_ERROR;
+        }
+        if (socket_is_timedout(socket, start)) {
+            *_errno = MP_ETIMEDOUT;
+            return MP_STREAM_ERROR;
+        }
+        poll_sockets();
+        MICROPY_PY_LWIP_REENTER
 
         // While we waited, something could happen
         STREAM_ERROR_CHECK_WITH_LOCK(socket);
-    }
-
-    u16_t write_len = MIN(available, len);
-
-    // If tcp_write returns ERR_MEM then there's currently not enough memory to
-    // queue the write, so poll and keep trying until it succeeds (with 10s limit).
-    // Note: if the socket is non-blocking then this code will actually block until
-    // there's enough memory to do the write, but by this stage we have already
-    // committed to being able to write the data.
-    err_t err;
-    mp_uint_t write_start = mp_hal_ticks_ms();
-    for (;;) {
-        err = tcp_write(socket->pcb.tcp, buf, write_len, TCP_WRITE_FLAG_COPY);
-        if (err != ERR_MEM) {
-            break;
-        }
-        err = tcp_output(socket->pcb.tcp);
-        if (err != ERR_OK) {
-            break;
-        }
-        if (mp_hal_ticks_ms() - write_start > 10000U) {
-            break;
-        }
-        MICROPY_PY_LWIP_EXIT
-        poll_sockets();
-        MICROPY_PY_LWIP_REENTER
     }
 
     // Use nagle algorithm to determine when to send segment buffer (can be
