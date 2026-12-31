@@ -212,6 +212,33 @@ MP_NOINLINE static mp_obj_t *build_slice_stack_allocated(byte op, mp_obj_t *sp, 
 }
 #endif
 
+#if MICROPY_STACKLESS && MICROPY_ENABLE_PYSTACK
+// Prepare a bytecode callee's code state from unpacked *args/**kwargs when
+// pystack is enabled. The buffer returned by mp_call_prepare_args_n_kw_var()
+// sits below the new code state on the pystack, so returning from the callee
+// only frees the code state and would leave the args allocated until the caller
+// returns. Copy them to the heap and free the pystack slot first (LIFO).
+static mp_code_state_t *prepare_codestate_var_kw(bool have_self, mp_uint_t unum, const mp_obj_t *sp) {
+    mp_call_args_t out_args;
+    mp_call_prepare_args_n_kw_var(have_self, unum, sp, &out_args);
+
+    size_t n_args_copy = out_args.n_args + 2 * out_args.n_kw;
+    mp_obj_t *args_copy = NULL;
+    if (n_args_copy > 0) {
+        args_copy = m_new(mp_obj_t, n_args_copy);
+        memcpy(args_copy, out_args.args, n_args_copy * sizeof(mp_obj_t));
+    }
+    mp_nonlocal_free(out_args.args, out_args.n_alloc * sizeof(mp_obj_t));
+
+    mp_code_state_t *new_state = mp_obj_fun_bc_prepare_codestate(out_args.fun,
+        out_args.n_args, out_args.n_kw, args_copy);
+    if (n_args_copy > 0) {
+        m_del(mp_obj_t, args_copy, n_args_copy);
+    }
+    return new_state;
+}
+#endif
+
 // fastn has items in reverse order (fastn[0] is local[0], fastn[-1] is local[1], etc)
 // sp points to bottom of stack which grows up
 // returns:
@@ -1001,17 +1028,15 @@ unwind_jump:;
                         code_state->sp = sp;
                         code_state->exc_sp_idx = MP_CODE_STATE_EXC_SP_IDX_FROM_PTR(exc_stack, exc_sp);
 
+                        #if MICROPY_ENABLE_PYSTACK
+                        mp_code_state_t *new_state = prepare_codestate_var_kw(false, unum, sp);
+                        #else
                         mp_call_args_t out_args;
                         mp_call_prepare_args_n_kw_var(false, unum, sp, &out_args);
 
                         mp_code_state_t *new_state = mp_obj_fun_bc_prepare_codestate(out_args.fun,
                             out_args.n_args, out_args.n_kw, out_args.args);
-                        #if !MICROPY_ENABLE_PYSTACK
-                        // Freeing args at this point does not follow a LIFO order so only do it if
-                        // pystack is not enabled.  For pystack, they are freed when code_state is.
                         mp_nonlocal_free(out_args.args, out_args.n_alloc * sizeof(mp_obj_t));
-                        #endif
-                        #if !MICROPY_ENABLE_PYSTACK
                         if (new_state == NULL) {
                             // Couldn't allocate codestate on heap: in the strict case raise
                             // an exception, otherwise just fall through to stack allocation.
@@ -1086,17 +1111,15 @@ unwind_jump:;
                         code_state->sp = sp;
                         code_state->exc_sp_idx = MP_CODE_STATE_EXC_SP_IDX_FROM_PTR(exc_stack, exc_sp);
 
+                        #if MICROPY_ENABLE_PYSTACK
+                        mp_code_state_t *new_state = prepare_codestate_var_kw(true, unum, sp);
+                        #else
                         mp_call_args_t out_args;
                         mp_call_prepare_args_n_kw_var(true, unum, sp, &out_args);
 
                         mp_code_state_t *new_state = mp_obj_fun_bc_prepare_codestate(out_args.fun,
                             out_args.n_args, out_args.n_kw, out_args.args);
-                        #if !MICROPY_ENABLE_PYSTACK
-                        // Freeing args at this point does not follow a LIFO order so only do it if
-                        // pystack is not enabled.  For pystack, they are freed when code_state is.
                         mp_nonlocal_free(out_args.args, out_args.n_alloc * sizeof(mp_obj_t));
-                        #endif
-                        #if !MICROPY_ENABLE_PYSTACK
                         if (new_state == NULL) {
                             // Couldn't allocate codestate on heap: in the strict case raise
                             // an exception, otherwise just fall through to stack allocation.
@@ -1161,8 +1184,7 @@ unwind_return:
                         mp_globals_set(code_state->old_globals);
                         mp_code_state_t *new_code_state = code_state->prev;
                         #if MICROPY_ENABLE_PYSTACK
-                        // Free code_state, and args allocated by mp_call_prepare_args_n_kw_var
-                        // (The latter is implicitly freed when using pystack due to its LIFO nature.)
+                        // Free code_state.
                         // The sizeof in the following statement does not include the size of the variable
                         // part of the struct.  This arg is anyway not used if pystack is enabled.
                         mp_nonlocal_free(code_state, sizeof(mp_code_state_t));
@@ -1490,8 +1512,7 @@ unwind_loop:
                 mp_globals_set(code_state->old_globals);
                 mp_code_state_t *new_code_state = code_state->prev;
                 #if MICROPY_ENABLE_PYSTACK
-                // Free code_state, and args allocated by mp_call_prepare_args_n_kw_var
-                // (The latter is implicitly freed when using pystack due to its LIFO nature.)
+                // Free code_state.
                 // The sizeof in the following statement does not include the size of the variable
                 // part of the struct.  This arg is anyway not used if pystack is enabled.
                 mp_nonlocal_free(code_state, sizeof(mp_code_state_t));
