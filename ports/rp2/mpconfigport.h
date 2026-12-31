@@ -200,6 +200,9 @@
 #define MICROPY_PY_MACHINE_SPI_LSB              (SPI_LSB_FIRST)
 #endif
 #define MICROPY_PY_MACHINE_SOFTSPI              (1)
+#ifndef MICROPY_PY_MACHINE_PIOSPI
+#define MICROPY_PY_MACHINE_PIOSPI               (1)
+#endif
 #define MICROPY_PY_MACHINE_UART                 (1)
 #define MICROPY_PY_MACHINE_UART_INCLUDEFILE     "ports/rp2/machine_uart.c"
 #define MICROPY_PY_MACHINE_UART_SENDBREAK       (1)
