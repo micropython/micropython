@@ -11,7 +11,8 @@ except ImportError:
     print("SKIP")
     raise SystemExit
 
-import machine, sys, time, unittest
+import machine, sys, time
+import unittest
 from target_wiring import pwm_loopback_pins
 
 pwm_freq_limit = 1000000
