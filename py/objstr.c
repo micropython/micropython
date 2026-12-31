@@ -466,6 +466,9 @@ wrong_args:
 // TODO replace with something more efficient/standard
 const byte *find_subbytes(const byte *haystack, size_t hlen, const byte *needle, size_t nlen, int direction) {
     if (hlen >= nlen) {
+        if (nlen == 1 && direction > 0) {
+            return memchr(haystack, needle[0], hlen);
+        }
         size_t str_index, str_index_end;
         if (direction > 0) {
             str_index = 0;
