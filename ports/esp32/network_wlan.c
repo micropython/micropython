@@ -352,7 +352,7 @@ static void connect_apply_wpa_enterprise_args(const wpa_enterprise_connect_args_
 #endif
 
 static mp_obj_t network_wlan_connect(size_t n_args, const mp_obj_t *pos_args, mp_map_t *kw_args) {
-    enum { ARG_ssid, ARG_key, ARG_bssid,
+    enum { ARG_ssid, ARG_key, ARG_bssid, ARG_owe,
            #if MICROPY_PY_NETWORK_WPA_ENTERPRISE
            ARG_min_sec,
            ARG_eap_method, ARG_username, ARG_password,
@@ -371,6 +371,7 @@ static mp_obj_t network_wlan_connect(size_t n_args, const mp_obj_t *pos_args, mp
         { MP_QSTR_, MP_ARG_OBJ, {.u_obj = mp_const_none} },
         { MP_QSTR_, MP_ARG_OBJ, {.u_obj = mp_const_none} },
         { MP_QSTR_bssid, MP_ARG_KW_ONLY | MP_ARG_OBJ, {.u_obj = mp_const_none} },
+        { MP_QSTR_owe, MP_ARG_KW_ONLY | MP_ARG_BOOL, {.u_bool = false} },
         #if MICROPY_PY_NETWORK_WPA_ENTERPRISE
         // min_sec defaults to SEC_WPA2 Personal mode
         { MP_QSTR_min_sec, MP_ARG_KW_ONLY | MP_ARG_INT, {.u_int = WIFI_AUTH_WPA2_PSK} },
@@ -424,6 +425,7 @@ static mp_obj_t network_wlan_connect(size_t n_args, const mp_obj_t *pos_args, mp
             wifi_sta_config.sta.bssid_set = 1;
             memcpy(wifi_sta_config.sta.bssid, p, sizeof(wifi_sta_config.sta.bssid));
         }
+        wifi_sta_config.sta.owe_enabled = args[ARG_owe].u_bool;
 
         #if MICROPY_PY_NETWORK_WPA_ENTERPRISE
         min_sec = parse_min_sec_arg(args[ARG_min_sec].u_int);
