@@ -1,0 +1,12 @@
+fail_write True
+True
+True
+True
+True
+True
+fail_write False
+True
+True
+True
+True
+True

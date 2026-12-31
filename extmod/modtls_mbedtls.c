@@ -59,6 +59,7 @@
 
 #include "mbedtls/platform.h"
 #include "mbedtls/ssl.h"
+#include "mbedtls/net_sockets.h"
 #include "mbedtls/x509_crt.h"
 #include "mbedtls/pk.h"
 #ifdef MBEDTLS_SSL_PROTO_DTLS
@@ -127,6 +128,7 @@ typedef struct _mp_obj_ssl_socket_t {
 
     uintptr_t poll_mask; // Indicates which read or write operations the protocol needs next
     int last_error; // The last error code, if any
+    int sock_errno; // The errno of the last error from the underlying socket
 
     #ifdef MBEDTLS_SSL_PROTO_DTLS
     mp_uint_t timer_start_ms;
@@ -182,14 +184,6 @@ static MP_NORETURN void mbedtls_raise_error(int err) {
         mp_raise_ValueError(MP_ERROR_TEXT("invalid cert"));
     }
 
-    // _mbedtls_ssl_send and _mbedtls_ssl_recv (below) turn positive error codes from the
-    // underlying socket into negative codes to pass them through mbedtls. Here we turn them
-    // positive again so they get interpreted as the OSError they really are. The
-    // cut-off of -256 is a bit hacky, sigh.
-    if (err < 0 && err > -256) {
-        mp_raise_OSError(-err);
-    }
-
     #if defined(MBEDTLS_ERROR_C)
     // Including mbedtls_strerror takes about 1.5KB due to the error strings.
     // MBEDTLS_ERROR_C is the define used by mbedtls to conditionally include mbedtls_strerror.
@@ -221,6 +215,20 @@ static MP_NORETURN void mbedtls_raise_error(int err) {
     #endif
 }
 
+// _mbedtls_ssl_send and _mbedtls_ssl_recv (below) store a socket error in sock_errno and
+// return one of these codes, which mbedtls only uses in its net_sockets module (not used
+// here). Passing the errno through mbedtls would mix it up with mbedtls and PSA codes.
+static inline bool is_sock_error(int err) {
+    return err == MBEDTLS_ERR_NET_SEND_FAILED || err == MBEDTLS_ERR_NET_RECV_FAILED;
+}
+
+static MP_NORETURN void ssl_raise_error(mp_obj_ssl_socket_t *o, int err) {
+    if (is_sock_error(err)) {
+        mp_raise_OSError(o->sock_errno);
+    }
+    mbedtls_raise_error(err);
+}
+
 // Stores the current SSLContext for use in mbedtls callbacks where the current state is not passed.
 static inline void store_active_context(mp_obj_ssl_context_t *ssl_context) {
     #if MICROPY_PY_SSL_MBEDTLS_NEED_ACTIVE_CONTEXT
@@ -248,10 +256,15 @@ static mp_uint_t ssl_socket_close_transport(mp_obj_ssl_socket_t *ssl_socket, int
 }
 
 static void ssl_check_async_handshake_failure(mp_obj_ssl_socket_t *sslsock, int *errcode) {
-    if ((*errcode < 0) && (mbedtls_ssl_is_handshake_over(&sslsock->ssl) == 0) && (*errcode != MBEDTLS_ERR_SSL_CONN_EOF)) {
+    int err = *errcode;
+    if (is_sock_error(err)) {
+        *errcode = sslsock->last_error = sslsock->sock_errno;
+    }
+
+    if ((err < 0) && (mbedtls_ssl_is_handshake_over(&sslsock->ssl) == 0) && (err != MBEDTLS_ERR_SSL_CONN_EOF)) {
         // Asynchronous handshake is done by mbdetls_ssl_read/write.  If the return code is
         // MBEDTLS_ERR_XX (i.e < 0) and the handshake is not done due to a handshake failure,
-        // then notify peer with proper error code and raise local error with mbedtls_raise_error.
+        // then notify peer with proper error code and raise local error with ssl_raise_error.
 
         if (*errcode == MBEDTLS_ERR_SSL_NO_CLIENT_CERTIFICATE) {
             // Check if TLSv1.3 and use proper alert for this case (to be implemented)
@@ -279,7 +292,7 @@ static void ssl_check_async_handshake_failure(mp_obj_ssl_socket_t *sslsock, int 
         // Close the transport while preserving the TLS error.
         int close_error_code = 0;
         ssl_socket_close_transport(sslsock, &close_error_code);
-        mbedtls_raise_error(*errcode);
+        ssl_raise_error(sslsock, err);
     }
 }
 
@@ -719,7 +732,8 @@ static MP_DEFINE_CONST_OBJ_TYPE(
 // SSLSocket type.
 
 static int _mbedtls_ssl_send(void *ctx, const byte *buf, size_t len) {
-    mp_obj_t sock = *(mp_obj_t *)ctx;
+    mp_obj_ssl_socket_t *o = ctx;
+    mp_obj_t sock = o->sock;
 
     const mp_stream_p_t *sock_stream = mp_get_stream(sock);
     int err;
@@ -729,7 +743,8 @@ static int _mbedtls_ssl_send(void *ctx, const byte *buf, size_t len) {
         if (mp_is_nonblocking_error(err)) {
             return MBEDTLS_ERR_SSL_WANT_WRITE;
         }
-        return -err; // convert an MP_ERRNO to something mbedtls passes through as error
+        o->sock_errno = err;
+        return MBEDTLS_ERR_NET_SEND_FAILED;
     } else {
         return out_sz;
     }
@@ -737,7 +752,8 @@ static int _mbedtls_ssl_send(void *ctx, const byte *buf, size_t len) {
 
 // _mbedtls_ssl_recv is called by mbedtls to receive bytes from the underlying socket
 static int _mbedtls_ssl_recv(void *ctx, byte *buf, size_t len) {
-    mp_obj_t sock = *(mp_obj_t *)ctx;
+    mp_obj_ssl_socket_t *o = ctx;
+    mp_obj_t sock = o->sock;
 
     const mp_stream_p_t *sock_stream = mp_get_stream(sock);
     int err;
@@ -747,7 +763,8 @@ static int _mbedtls_ssl_recv(void *ctx, byte *buf, size_t len) {
         if (mp_is_nonblocking_error(err)) {
             return MBEDTLS_ERR_SSL_WANT_READ;
         }
-        return -err;
+        o->sock_errno = err;
+        return MBEDTLS_ERR_NET_RECV_FAILED;
     } else {
         return out_sz;
     }
@@ -856,7 +873,7 @@ static mp_obj_t ssl_socket_make_new(mp_obj_ssl_context_t *ssl_context, mp_obj_t 
     }
     #endif
 
-    mbedtls_ssl_set_bio(&o->ssl, &o->sock, _mbedtls_ssl_send, _mbedtls_ssl_recv, NULL);
+    mbedtls_ssl_set_bio(&o->ssl, o, _mbedtls_ssl_send, _mbedtls_ssl_recv, NULL);
 
     if (do_handshake_on_connect) {
         while ((ret = mbedtls_ssl_handshake(&o->ssl)) != 0) {
@@ -887,7 +904,7 @@ cleanup:
         }
     }
 
-    mbedtls_raise_error(ret);
+    ssl_raise_error(o, ret);
 }
 
 #if defined(MBEDTLS_SSL_KEEP_PEER_CERTIFICATE)
@@ -1039,7 +1056,10 @@ static mp_uint_t socket_ioctl(mp_obj_t o_in, mp_uint_t request, uintptr_t arg, i
     }
     #if MICROPY_STREAMS_DELEGATE_ERROR
     else if (request == MP_STREAM_RAISE_ERROR) {
-        // Raise error with detailed error string
+        // Raise error with detailed error string, unless it's an errno from the socket
+        if ((int)arg > 0) {
+            mp_raise_OSError((int)arg);
+        }
         mbedtls_raise_error((int)arg);
     }
     #endif
