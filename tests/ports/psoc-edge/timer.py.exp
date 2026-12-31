@@ -1,0 +1,40 @@
+*****Oneshot Timer Execution*****
+Oneshot timer triggered
+*****Periodic Timer Execution*****
+Periodic timer triggered: True
+*****Multiple Timers Execution*****
+Oneshot timer triggered
+Periodic timer triggered: True
+Frequency-based timer triggered
+*****Negative Timer Parameter Tests*****
+invalid_id_-1: Timer id must be in range 0-31
+invalid_id_32: Timer id must be in range 0-31
+id_8_16bit_limit: 16-bit Timer(8) period exceeds 65535 ticks; use a shorter period/higher freq, or use a 32-bit Timer (id 0-7)
+invalid_id_type: Timer id must be an integer
+same_id_same_obj: True
+same_id_reinit: True Timer(id=2, mode=Timer.Periodic, freq=1000)
+invalid_mode: invalid mode
+invalid_callback: callback must be callable
+freq_zero: freq must be > 0
+period_zero: period must be > 0
+missing_freq_period: either freq or period must be specified
+period_ticks_zero: period out of range for 32-bit counter
+Recreate Timer(0) after deinit: OK
+*****Timer id/init Lifecycle Tests*****
+id_only: Timer(id=4)
+init_after_deinit: True
+failed_init: period must be > 0
+failed_init_keeps_running: True Timer(id=4, mode=Timer.Periodic, freq=50)
+failed_reuse: invalid mode
+failed_reuse_keeps_running: True True
+new_obj_after_deinit: True
+stale_init: TCPWM0 counter 4 is already in use by another Timer, Counter or PWM instance
+stale_deinit_keeps_new: True
+unreferenced_timer_running: True
+*****Timer hard Parameter Tests*****
+default_soft: OK
+hard_true tested: OK
+hard_bool_validation: OK
+hard_bool_values: OK
+hard_false_can_allocate: OK
+hard_true_cannot_allocate: OK

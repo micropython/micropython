@@ -40,6 +40,7 @@ void machine_pin_irq_deinit_all(void);
 void machine_uart_deinit_all(void);
 void machine_i2c_deinit_all(void);
 void machine_i2c_target_deinit_all(void);
+void machine_timer_deinit_all(void);
 
 enum clock_freq_type {
     AUDIO_SYS_CLOCK_73_728_000_HZ = 73728000UL /* (Ideally 73.728 MHz) For sample rates: 8 KHz / 16 KHz / 48 KHz */,
@@ -53,5 +54,6 @@ extern const mp_obj_type_t machine_i2c_type;
 extern const mp_obj_type_t machine_uart_type;
 extern const mp_obj_type_t machine_pdm_pcm_type;
 extern const mp_obj_type_t machine_rtc_type;
+extern const mp_obj_type_t machine_timer_type;
 
 #endif // MICROPY_INCLUDED_PSOCEDGE_MODMACHINE_H

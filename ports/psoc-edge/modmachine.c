@@ -53,6 +53,7 @@ void machine_deinit(void) {
     #if MICROPY_PY_MACHINE_I2C_TARGET
     machine_i2c_target_deinit_all();
     #endif
+    machine_timer_deinit_all();
 }
 
 // machine.idle()
@@ -109,6 +110,7 @@ static void mp_machine_set_freq(size_t n_args, const mp_obj_t *args) {
     /* Modules */ \
     { MP_ROM_QSTR(MP_QSTR_Pin),                 MP_ROM_PTR(&machine_pin_type) }, \
     { MP_ROM_QSTR(MP_QSTR_RTC),                 MP_ROM_PTR(&machine_rtc_type) }, \
+    { MP_ROM_QSTR(MP_QSTR_Timer),               MP_ROM_PTR(&machine_timer_type) }, \
     { MP_ROM_QSTR(MP_QSTR_UART),                MP_ROM_PTR(&machine_uart_type) }, \
 
 #endif // MICROPY_PY_MACHINE

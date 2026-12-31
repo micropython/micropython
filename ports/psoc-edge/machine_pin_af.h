@@ -36,6 +36,7 @@ typedef enum {
     MACHINE_PIN_AF_FN_UART,
 
     MACHINE_PIN_AF_FN_PDM,
+    MACHINE_PIN_AF_FN_TCPWM,
     /* TODO: Add additional functionalities */
 
     MACHINE_PIN_AF_FN_NONE = 0xFF
@@ -60,6 +61,8 @@ typedef enum {
 
     MACHINE_PIN_AF_SIGNAL_PDM_CLK,
     MACHINE_PIN_AF_SIGNAL_PDM_DATA,
+
+    MACHINE_PIN_AF_SIGNAL_TCPWM_LINE,
 
     /* TODO: Add additional types */
 } machine_pin_af_signal_t;
