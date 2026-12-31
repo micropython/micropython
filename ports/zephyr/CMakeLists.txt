@@ -203,6 +203,11 @@ target_sources(app PRIVATE
 
 target_link_libraries(app PRIVATE ${MICROPY_TARGET})
 
+if(CONFIG_BT_CENTRAL AND CONFIG_BT_GATT_CLIENT)
+    # Receive all notifications and indications, see modbluetooth_zephyr.c.
+    zephyr_ld_options(-Wl,--wrap=bt_gatt_notification)
+endif()
+
 if (CONFIG_MICROPY_DYNAMIC_PINCTRL)
     if (CONFIG_MICROPY_DYNAMIC_PINCTRL_GENERATE_PINMUX AND NOT CONFIG_MICROPY_DYNAMIC_PINCTRL_CUSTOM_GENERATOR)
 

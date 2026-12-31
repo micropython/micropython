@@ -70,6 +70,8 @@ def main(src_path, dest_path):
         release_notes = f.read()
     # remove some formatting
     release_notes = re.sub(rb"</?strong>", b"", release_notes)
+    # remove empty cells of the "FUS compatibility" column (added in v1.22.1)
+    release_notes = re.sub(rb"<td>-</td>\s*", b"", release_notes)
     # flatten tables
     release_notes = re.sub(
         rb"</t[dh]>\W*\n*\W*",
