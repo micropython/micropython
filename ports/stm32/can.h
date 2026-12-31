@@ -59,7 +59,7 @@
 #define CAN_MODE_SILENT_LOOPBACK    FDCAN_MODE_INTERNAL_LOOPBACK
 
 // FDCAN peripheral has independent indexes for standard id vs extended id filters
-#if defined(STM32G4) || defined(STM32H5)
+#if defined(STM32G0) || defined(STM32G4) || defined(STM32H5)
 #define CAN_HW_MAX_STD_FILTER 28
 #define CAN_HW_MAX_EXT_FILTER 8
 #elif defined(STM32H7) || defined(STM32N6)
@@ -73,6 +73,14 @@
 // Value reported via machine.CAN.FILTER_MAX, somewhat optimistic as requires using
 // the exact numbers of each type of filter.
 #define CAN_HW_MAX_FILTER (CAN_HW_MAX_STD_FILTER + CAN_HW_MAX_EXT_FILTER)
+
+#if defined(STM32G0)
+// Both FDCAN instances share the same two IRQs, which are also shared with TIM16 and TIM17.
+#define FDCAN1_IT0_IRQn TIM16_FDCAN_IT0_IRQn
+#define FDCAN1_IT1_IRQn TIM17_FDCAN_IT1_IRQn
+#define FDCAN2_IT0_IRQn TIM16_FDCAN_IT0_IRQn
+#define FDCAN2_IT1_IRQn TIM17_FDCAN_IT1_IRQn
+#endif
 
 #else
 
@@ -126,7 +134,7 @@ typedef struct {
 #if defined(STM32H7) || defined(STM32N6)
 #define CAN_TX_QUEUE_LEN 16
 #else
-// FDCAN STM32G4/H5, bxCAN
+// FDCAN STM32G0/G4/H5, bxCAN
 #define CAN_TX_QUEUE_LEN 3
 #endif
 
@@ -187,6 +195,11 @@ extern void pyb_can_irq_handler(uint can_id,  can_int_t interrupt, can_rx_fifo_t
 extern void machine_can_irq_handler(uint can_id,  can_int_t interrupt);
 
 #if MICROPY_HW_ENABLE_FDCAN
+
+#if defined(STM32G0)
+// Implemented in fdcan.c, called from the IRQ handlers in stm32_it.c that are shared with TIM16/TIM17.
+void fdcan_shared_irq_handler(can_rx_fifo_t fifo);
+#endif
 
 static inline unsigned can_is_rx_pending(CAN_HandleTypeDef *can, can_rx_fifo_t fifo) {
     return HAL_FDCAN_GetRxFifoFillLevel(can, fifo == CAN_RX_FIFO0 ? FDCAN_RX_FIFO0 : FDCAN_RX_FIFO1);

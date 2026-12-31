@@ -127,6 +127,14 @@ enum {
 #define I2S2  SPI2
 #define I2S3  SPI3
 
+#if defined(STM32G0)
+// Make G0 FDCAN more like CAN
+#define CAN1 FDCAN1
+#define CAN2 FDCAN2
+#define GPIO_AF3_CAN1 GPIO_AF3_FDCAN1
+#define GPIO_AF3_CAN2 GPIO_AF3_FDCAN2
+#endif
+
 #if defined(STM32G4) || defined(STM32H5) || defined(STM32H7)
 // Make G4/H5/H7 FDCAN more like CAN
 #define CAN1 FDCAN1
