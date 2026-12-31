@@ -5,10 +5,7 @@ dependencies:
   espressif/tinyusb:
     rules:
       - if: "target in [esp32s2, esp32s3, esp32p4]"
-    # Temporary workaround for https://github.com/hathach/tinyusb/issues/3154
-    # Can be removed once fix is released in espressif/tinyusb
-    git: https://github.com/micropython/tinyusb-espressif.git
-    version: cherrypick/dwc2_zlp_fix
+    version: "0.19.0~3"
   # esp_hosted / esp_wifi_remote: pinned to the versions that build against
   # both IDF v5.x and v6.x (older 0.15.x / 2.7.x don't build against IDF v6,
   # the wifi_remote sources for v6.1 are only in 1.6.0+).
