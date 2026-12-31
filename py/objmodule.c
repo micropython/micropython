@@ -121,10 +121,10 @@ MP_DEFINE_CONST_OBJ_TYPE(
 
 mp_obj_t mp_obj_new_module(qstr module_name) {
     mp_map_t *mp_loaded_modules_map = &MP_STATE_VM(mp_loaded_modules_dict).map;
-    mp_map_elem_t *el = mp_map_lookup(mp_loaded_modules_map, MP_OBJ_NEW_QSTR(module_name), MP_MAP_LOOKUP_ADD_IF_NOT_FOUND);
+    mp_map_elem_t *el = mp_map_lookup(mp_loaded_modules_map, MP_OBJ_NEW_QSTR(module_name), MP_MAP_LOOKUP);
     // We could error out if module already exists, but let C extensions
     // add new members to existing modules.
-    if (el->value != MP_OBJ_NULL) {
+    if (el != NULL) {
         return el->value;
     }
 
@@ -136,8 +136,9 @@ mp_obj_t mp_obj_new_module(qstr module_name) {
     // store __name__ entry in the module
     mp_obj_dict_store(MP_OBJ_FROM_PTR(o->module.globals), MP_OBJ_NEW_QSTR(MP_QSTR___name__), MP_OBJ_NEW_QSTR(module_name));
 
-    // store the new module into the slot in the global dict holding all modules
-    el->value = MP_OBJ_FROM_PTR(o);
+    // Store the new module in the global dict holding all modules.  Do this
+    // last, so a failed allocation above cannot leave an entry without a value.
+    mp_map_lookup(mp_loaded_modules_map, MP_OBJ_NEW_QSTR(module_name), MP_MAP_LOOKUP_ADD_IF_NOT_FOUND)->value = MP_OBJ_FROM_PTR(o);
 
     // return the new module
     return MP_OBJ_FROM_PTR(o);
