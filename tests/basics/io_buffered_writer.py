@@ -52,3 +52,10 @@ for _ in range(4):
         print("flushed")
     except OSError:
         print("OSError")
+
+# Test invalid buffer sizes
+for size in (0, -1):
+    try:
+        io.BufferedWriter(io.BytesIO(), size)
+    except ValueError:
+        print("ValueError")
