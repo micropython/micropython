@@ -88,7 +88,7 @@ uintptr_t mp_hal_stdio_poll(uintptr_t poll_flags) {
 int mp_hal_stdin_rx_chr(void) {
     for (;;) {
         #if MICROPY_HW_USB_CDC
-        mp_usbd_cdc_poll_interfaces(0);
+        mp_usbd_cdc_rx_poll();
         #endif
 
         #if MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE
