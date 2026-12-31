@@ -6,6 +6,78 @@
 
 cmake_minimum_required(VERSION 3.16)
 
+# Wrap this into a function to not pollute variables scope.
+function(check_esp_idf_version_compatibility)
+    # Extract the list of supported ESP-IDF versions from the port's README
+    # file, parsing anything that looks like `v\d+\.\d+(\.\d+)?` in the block of
+    # text between two "<!-- ESP-IDF-VERSIONS-DO-NOT-REMOVE -->" markdown
+    # comments.
+
+    set(SUPPORTED_SDK_VERSIONS)
+    set(COLLECT_TEXT FALSE)
+    file(STRINGS ${CMAKE_CURRENT_LIST_DIR}/README.md README)
+    while(README)
+        list(POP_FRONT README LINE)
+        string(STRIP "${LINE}" LINE)
+        if(LINE STREQUAL "<!-- ESP-IDF-VERSIONS-DO-NOT-REMOVE -->")
+            if(COLLECT_TEXT)
+                break()
+            endif()
+            set(COLLECT_TEXT TRUE)
+        elseif(COLLECT_TEXT)
+            # The only limitation here is that version numbers have to be
+            # defined on a single line.  With some extra heuristics then lines
+            # that may contain a partial version number could be spliced
+            # together, but it's easier to just assume this is not needed.
+            string(REGEX MATCHALL "v[0-9]+\.[0-9]+(\.[0-9]+)?" VERSIONS "${LINE}")
+            foreach(VERSION ${VERSIONS})
+                string(REPLACE "v" "" VERSION ${VERSION})
+                # Remove duplicates, just in case the list needs to be printed.
+                if(NOT ("${VERSION}" IN_LIST SUPPORTED_SDK_VERSIONS))
+                    list(APPEND SUPPORTED_SDK_VERSIONS ${VERSION})
+                endif()
+            endforeach()
+        endif()
+    endwhile()
+
+    # If no versions were collected and in maintainer mode, then stop the build
+    # as something broke in the version extractor or the README.md file needs
+    # further changes.  Non-maintainer builds will still proceed but will always
+    # report that the SDK in use is not supported.
+    if(NOT SUPPORTED_SDK_VERSIONS)
+        if($ENV{MICROPY_MAINTAINER_BUILD})
+            message(FATAL_ERROR "Failing build as the extracted supported ESP-IDF list is empty. Check the README.md file.")
+        endif()
+    endif()
+
+    # ESP-IDF 5.3 (and probably 5.4 too) does not export this from outside CMake.
+    if(NOT DEFINED $ENV{IDF_VERSION})
+        include($ENV{IDF_PATH}/tools/cmake/version.cmake)
+    endif()
+
+    set(IS_SDK_VERSION_SUPPORTED FALSE)
+    foreach(VERSION ${SUPPORTED_SDK_VERSIONS})
+        if($ENV{IDF_VERSION} VERSION_EQUAL ${VERSION})
+            set(IS_SDK_VERSION_SUPPORTED TRUE)
+            break()
+        endif()
+    endforeach()
+
+    if(NOT ${IS_SDK_VERSION_SUPPORTED})
+        # Maintainer builds (CI or autobuild runs) should fail if this has
+        # happened.
+        if($ENV{MICROPY_MAINTAINER_BUILD})
+            message(FATAL_ERROR "Failing build as ESP-IDF ($ENV{IDF_VERSION}) is not supported. Check that ESP-IDF version is correct.")
+        else()
+            list(SORT SUPPORTED_SDK_VERSIONS COMPARE NATURAL)
+            list(JOIN SUPPORTED_SDK_VERSIONS ", " SUPPORTED_SDK_VERSIONS)
+            message(WARNING "This version of ESP-IDF ($ENV{IDF_VERSION}) is not officially supported: the build may fail or you may experience unexpected behaviours at runtime.\nPlease re-build MicroPython with one of the supported ESP-IDF versions (shown below) before submitting an issue report.\nCurrently supported ESP-IDF versions:\n${SUPPORTED_SDK_VERSIONS}")
+        endif()
+    endif()
+endfunction()
+
+check_esp_idf_version_compatibility()
+
 # Set the board if it's not already set.
 if(NOT MICROPY_BOARD)
     set(MICROPY_BOARD ESP32_GENERIC)
