@@ -138,6 +138,14 @@ Functions
    If *replace* is a function then it must take a single argument (the match)
    and should return a replacement string.
 
+   If calling ``re.sub()`` many times, execution will be faster if the
+   *replace* argument is a string rather than a function.
+
+   .. admonition:: Difference to CPython
+      :class: attention
+
+      :ref:`cpydiff_modules_re_sub_match_object`
+
    If *count* is specified and non-zero then substitution will stop after
    this many substitutions are made.  The *flags* argument is ignored.
 

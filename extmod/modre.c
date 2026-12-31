@@ -54,7 +54,7 @@ typedef struct _mp_obj_match_t {
     mp_obj_base_t base;
     int num_matches;
     mp_obj_t str;
-    const char *caps[0];
+    const char *caps[0]; // Capturing groups, each group is two pointers - start & end
 } mp_obj_match_t;
 
 static mp_obj_t mod_re_compile(size_t n_args, const mp_obj_t *args);
@@ -327,7 +327,17 @@ static mp_obj_t re_sub_helper(size_t n_args, const mp_obj_t *args) {
 
     vstr_t vstr_return;
     vstr_return.buf = NULL; // We'll init the vstr after the first match
-    mp_obj_match_t *match = mp_local_alloc(sizeof(mp_obj_match_t) + caps_num * sizeof(char *));
+    bool replace_is_function = mp_obj_is_callable(replace);
+    size_t match_obj_size = sizeof(mp_obj_match_t) + caps_num * sizeof(char *);
+    mp_obj_match_t *match;
+    if (replace_is_function) {
+        match = m_malloc(match_obj_size);
+    } else {
+        // Performance optimisation: allocate match object on the stack if it's not
+        // going to be passed to Python code (and therefore can't live longer than this
+        // function).
+        match = mp_local_alloc(match_obj_size);
+    }
     match->base.type = (mp_obj_type_t *)&match_type;
     match->num_matches = caps_num / 2; // caps_num counts start and end pointers
     match->str = where;
@@ -351,7 +361,7 @@ static mp_obj_t re_sub_helper(size_t n_args, const mp_obj_t *args) {
         vstr_add_strn(&vstr_return, subj.begin, match->caps[0] - subj.begin);
 
         // Get replacement string
-        const char *repl = mp_obj_str_get_str((mp_obj_is_callable(replace) ? mp_call_function_1(replace, MP_OBJ_FROM_PTR(match)) : replace));
+        const char *repl = mp_obj_str_get_str((replace_is_function ? mp_call_function_1(replace, MP_OBJ_FROM_PTR(match)) : replace));
 
         // Append replacement string to result, substituting any regex groups
         while (*repl != '\0') {
@@ -403,7 +413,9 @@ static mp_obj_t re_sub_helper(size_t n_args, const mp_obj_t *args) {
         }
     }
 
-    mp_local_free(match);
+    if (!replace_is_function) {
+        mp_local_free(match);
+    }
 
     if (vstr_return.buf == NULL) {
         // Optimisation for case of no substitutions
