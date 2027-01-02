@@ -191,6 +191,10 @@ static mp_obj_t list_subscr(mp_obj_t self_in, mp_obj_t index, mp_obj_t value) {
                 // be grown inplace or not
                 self->items = m_renew(mp_obj_t, self->items, self->alloc, self->len + len_adj);
                 self->alloc = self->len + len_adj;
+                if (value == self_in) {
+                    // m_renew may have moved the items
+                    value_items = self->items;
+                }
             }
             mp_seq_replace_slice_grow_inplace(self->items, self->len,
                 slice.start, slice.stop, value_items, value_len, len_adj, sizeof(*self->items));
