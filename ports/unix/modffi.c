@@ -266,7 +266,7 @@ static mp_obj_t ffimod_func(size_t n_args, const mp_obj_t *args) {
 MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(ffimod_func_obj, 4, 4, ffimod_func);
 
 static mp_obj_t mod_ffi_func(mp_obj_t rettype, mp_obj_t addr_in, mp_obj_t argtypes) {
-    void *addr = (void *)MP_OBJ_TO_PTR(mp_obj_int_get_truncated(addr_in));
+    void *addr = (void *)MP_OBJ_TO_PTR(mp_obj_get_int_truncated(addr_in));
     return make_func(rettype, addr, argtypes);
 }
 MP_DEFINE_CONST_FUN_OBJ_3(mod_ffi_func_obj, mod_ffi_func);
@@ -282,7 +282,7 @@ static void call_py_func(ffi_cif *cif, void *ret, void **args, void *user_data) 
     mp_obj_t res = mp_call_function_n_kw(pyfunc, cif->nargs, 0, pyargs);
 
     if (res != mp_const_none) {
-        *(ffi_arg *)ret = mp_obj_int_get_truncated(res);
+        *(ffi_arg *)ret = mp_obj_get_int_truncated(res);
     }
 }
 
@@ -304,7 +304,7 @@ static void call_py_func_with_lock(ffi_cif *cif, void *ret, void **args, void *u
         mp_obj_t res = mp_call_function_n_kw(pyfunc, cif->nargs, 0, pyargs);
 
         if (res != mp_const_none) {
-            *(ffi_arg *)ret = mp_obj_int_get_truncated(res);
+            *(ffi_arg *)ret = mp_obj_get_int_truncated(res);
         }
         nlr_pop();
     } else {
@@ -623,7 +623,7 @@ static mp_obj_t mod_ffi_open(size_t n_args, const mp_obj_t *args) {
 MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mod_ffi_open_obj, 1, 2, mod_ffi_open);
 
 static mp_obj_t mod_ffi_as_bytearray(mp_obj_t ptr, mp_obj_t size) {
-    return mp_obj_new_bytearray_by_ref(mp_obj_int_get_truncated(size), (void *)(uintptr_t)mp_obj_int_get_truncated(ptr));
+    return mp_obj_new_bytearray_by_ref(mp_obj_get_int_truncated(size), (void *)(uintptr_t)mp_obj_get_int_truncated(ptr));
 }
 MP_DEFINE_CONST_FUN_OBJ_2(mod_ffi_as_bytearray_obj, mod_ffi_as_bytearray);
 
