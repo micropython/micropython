@@ -174,7 +174,9 @@ static const unsigned char *asn1_get_data(mp_obj_t obj, size_t *out_len) {
 
 static MP_NORETURN void mbedtls_raise_error(int err) {
     // Handle special cases.
-    if (err == MBEDTLS_ERR_SSL_ALLOC_FAILED) {
+    if (err == MBEDTLS_ERR_SSL_ALLOC_FAILED || err == MBEDTLS_ERR_MPI_ALLOC_FAILED) {
+        // In mbedTLS 3.x MBEDTLS_ERR_MPI_ALLOC_FAILED is -0x0010, so without this check
+        // it would be raised below as OSError(EBUSY).
         mp_raise_OSError(MP_ENOMEM);
     } else if (err == MBEDTLS_ERR_PK_BAD_INPUT_DATA) {
         mp_raise_ValueError(MP_ERROR_TEXT("invalid key"));
