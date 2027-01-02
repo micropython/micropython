@@ -75,9 +75,10 @@ mp_obj_t mp_seq_extract_slice(const mp_obj_t *seq, mp_bound_slice_t *indexes) {
             start += step;
         }
     } else {
-        while (start < stop) {
-            mp_obj_list_append(res, seq[start]);
-            start += step;
+        // start and stop aren't negative here, so use unsigned arithmetic to
+        // prevent a large step from overflowing start.
+        for (mp_uint_t i = start; i < (mp_uint_t)stop; i += step) {
+            mp_obj_list_append(res, seq[i]);
         }
     }
     return res;
