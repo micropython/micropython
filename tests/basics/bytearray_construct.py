@@ -18,3 +18,23 @@ class MyInt(int):
 
 print(bytearray(MyInt(0)))
 print(bytearray(MyInt(2)))
+
+
+# __len__ that doesn't match the number of items yielded by __iter__
+class Iter:
+    def __init__(self, n, len):
+        self.n = n
+        self.len = len
+
+    def __len__(self):
+        return self.len
+
+    def __iter__(self):
+        return iter(range(self.n))
+
+
+print(bytearray(Iter(64, 1)) == bytearray(range(64)))
+print(bytearray(Iter(0, 100)))
+b = bytearray(Iter(3, 100))
+b.append(9)
+print(b)
