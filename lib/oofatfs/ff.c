@@ -2823,7 +2823,7 @@ static FRESULT create_name (    /* FR_OK: successful, FR_INVALID_NAME: could not
     }
     if (wc == '/' || wc == '\\') while (*p == '/' || *p == '\\') p++;    /* Skip duplicated separators if exist */
     *path = p;                          /* Return pointer to the next segment */
-    cf = (wc < ' ') ? NS_LAST : 0;      /* Set last segment flag if end of the path */
+    cf = (wc < ' ' || *p < ' ') ? NS_LAST : 0;  /* Set last segment flag if end of the path, ignoring a terminating separator */
 
 #if FF_FS_RPATH != 0
     if ((di == 1 && lfn[di - 1] == '.') ||
@@ -2980,7 +2980,7 @@ static FRESULT create_name (    /* FR_OK: successful, FR_INVALID_NAME: could not
     if (i == 0) return FR_INVALID_NAME; /* Reject nul string */
 
     if (sfn[0] == DDEM) sfn[0] = RDDEM; /* If the first character collides with DDEM, replace it with RDDEM */
-    sfn[NSFLAG] = (c <= ' ') ? NS_LAST : 0;     /* Set last segment flag if end of the path */
+    sfn[NSFLAG] = (c <= ' ' || p[si] <= ' ') ? NS_LAST : 0; /* Set last segment flag if end of the path, ignoring a terminating separator */
 
     return FR_OK;
 #endif /* FF_USE_LFN */
