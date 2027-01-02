@@ -126,6 +126,15 @@ void *m_malloc_with_no_gc_pointers(size_t num_bytes);
 #define m_del_var(obj_type, var_field, var_type, var_num, ptr) ((void)(var_num), m_free(ptr))
 #endif
 #define m_del_obj(type, ptr) (m_del(type, ptr, 1))
+#if MICROPY_GC_ENABLE_CONTAINS_NO_GC_POINTERS
+#if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+#define m_renew_with_no_gc_pointers(type, ptr, old_num, new_num) ((type *)(m_realloc_with_no_gc_pointers((ptr), sizeof(type) * (old_num), sizeof(type) * (new_num))))
+#else
+#define m_renew_with_no_gc_pointers(type, ptr, old_num, new_num) ((type *)(m_realloc_with_no_gc_pointers((ptr), sizeof(type) * (new_num))))
+#endif
+#else
+#define m_renew_with_no_gc_pointers(type, ptr, old_num, new_num) m_renew(type, ptr, old_num, new_num)
+#endif
 
 void *m_malloc(size_t num_bytes);
 void *m_malloc_maybe(size_t num_bytes);
@@ -139,6 +148,13 @@ void m_free(void *ptr, size_t num_bytes);
 void *m_realloc(void *ptr, size_t new_num_bytes);
 void *m_realloc_maybe(void *ptr, size_t new_num_bytes, bool allow_move);
 void m_free(void *ptr);
+#endif
+#if MICROPY_GC_ENABLE_CONTAINS_NO_GC_POINTERS
+#if MICROPY_MALLOC_USES_ALLOCATED_SIZE
+void *m_realloc_with_no_gc_pointers(void *ptr, size_t old_num_bytes, size_t new_num_bytes);
+#else
+void *m_realloc_with_no_gc_pointers(void *ptr, size_t new_num_bytes);
+#endif
 #endif
 MP_NORETURN void m_malloc_fail(size_t num_bytes);
 

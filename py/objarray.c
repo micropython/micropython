@@ -118,6 +118,15 @@ static mp_obj_array_t *array_new(char typecode, size_t n) {
 }
 #endif
 
+static inline byte *array_items_renew(mp_obj_array_t *o, size_t old_num_bytes, size_t new_num_bytes) {
+    #if MICROPY_PY_STRUCT_UNSAFE_TYPECODES
+    if (o->typecode == 'O' || o->typecode == 'P' || o->typecode == 'S') {
+        return m_renew(byte, o->items, old_num_bytes, new_num_bytes);
+    }
+    #endif
+    return m_renew_with_no_gc_pointers(byte, o->items, old_num_bytes, new_num_bytes);
+}
+
 #if MICROPY_PY_BUILTINS_BYTEARRAY || MICROPY_PY_ARRAY
 static void array_extend_impl(mp_obj_array_t *array, mp_obj_t arg, char typecode, size_t len) {
     mp_obj_t iterable = mp_getiter(arg, NULL);
@@ -406,7 +415,7 @@ static mp_obj_t array_append(mp_obj_t self_in, mp_obj_t arg) {
         size_t item_sz = mp_binary_get_size('@', self->typecode, NULL);
         // TODO: alloc policy
         size_t add_cnt = 8;
-        self->items = m_renew(byte, self->items, item_sz * self->len, item_sz * (self->len + add_cnt));
+        self->items = array_items_renew(self, item_sz * self->len, item_sz * (self->len + add_cnt));
         self->free = add_cnt;
         mp_seq_clear(self->items, self->len + 1, self->len + self->free, item_sz);
     }
@@ -439,7 +448,7 @@ static mp_obj_t array_extend(mp_obj_t self_in, mp_obj_t arg_in) {
     // make sure we have enough room to extend
     // TODO: alloc policy; at the moment we go conservative
     if (self->free < len) {
-        self->items = m_renew(byte, self->items, (self->len + self->free) * sz, (self->len + len) * sz);
+        self->items = array_items_renew(self, (self->len + self->free) * sz, (self->len + len) * sz);
         self->free = 0;
 
         if (self_in == arg_in) {
@@ -527,7 +536,7 @@ static mp_obj_t array_subscr(mp_obj_t self_in, mp_obj_t index_in, mp_obj_t value
                 if (len_adj > 0) {
                     if ((size_t)len_adj > o->free) {
                         // TODO: alloc policy; at the moment we go conservative
-                        o->items = m_renew(byte, o->items, (o->len + o->free) * item_sz, (o->len + len_adj) * item_sz);
+                        o->items = array_items_renew(o, (o->len + o->free) * item_sz, (o->len + len_adj) * item_sz);
                         o->free = len_adj;
                         // m_renew may have moved o->items
                         if (src_items == dest_items) {

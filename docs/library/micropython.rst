@@ -190,7 +190,9 @@ Functions
 
    This function relates to the :ref:`GC optimisation that skips scanning
    pure-data buffers <gc-skip-no-pointer>`, and is a no-op if that optimisation
-   is disabled or *buf* is not on the heap.
+   is disabled, *buf* is not on the heap, or *buf* has no allocation yet (for
+   example ``bytearray()``).  The mark is kept when *buf* is resized, so for a
+   *buf* with no allocation, call this function after it has grown.
 
    Calling this function is necessary only if Python code is manually storing
    addresses of heap objects: for example via :mod:`uctypes`, `machine.mem32`,

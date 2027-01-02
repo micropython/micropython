@@ -75,8 +75,10 @@ size_t mp_binary_get_size(char struct_type, char val_type, size_t *palign) {
                     size = 8;
                     break;
                 #if MICROPY_PY_STRUCT_UNSAFE_TYPECODES
-                case 'P':
                 case 'O':
+                    size = sizeof(mp_obj_t);
+                    break;
+                case 'P':
                 case 'S':
                     size = sizeof(void *);
                     break;
@@ -127,8 +129,11 @@ size_t mp_binary_get_size(char struct_type, char val_type, size_t *palign) {
                     size = sizeof(long long);
                     break;
                 #if MICROPY_PY_STRUCT_UNSAFE_TYPECODES
-                case 'P':
                 case 'O':
+                    align = alignof(mp_obj_t);
+                    size = sizeof(mp_obj_t);
+                    break;
+                case 'P':
                 case 'S':
                     align = alignof(void *);
                     size = sizeof(void *);
