@@ -1093,12 +1093,12 @@ MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(str_rstrip_obj, 1, 2, str_rstrip);
 #if MICROPY_PY_BUILTINS_STR_CENTER
 static mp_obj_t str_center(mp_obj_t str_in, mp_obj_t width_in) {
     GET_STR_DATA_LEN(str_in, str, str_len);
-    mp_uint_t width = mp_obj_get_int(width_in);
+    mp_int_t width = mp_obj_get_int(width_in);
 
     #if MICROPY_PY_BUILTINS_STR_UNICODE
     // Get character count (not byte count) for proper Unicode handling
     size_t char_len = utf8_charlen(str, str_len);
-    if (char_len >= width) {
+    if ((mp_int_t)char_len >= width) {
         return str_in;
     }
     // Calculate padding: width is in characters, need to convert to bytes for allocation
@@ -1107,7 +1107,7 @@ static mp_obj_t str_center(mp_obj_t str_in, mp_obj_t width_in) {
     mp_uint_t total_bytes = padding_chars + str_len;
     #else
     // Non-Unicode build: byte length equals character length
-    if (str_len >= width) {
+    if ((mp_int_t)str_len >= width) {
         return str_in;
     }
     mp_uint_t total_bytes = width;
