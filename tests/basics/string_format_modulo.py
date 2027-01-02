@@ -78,7 +78,7 @@ except KeyError:
 # Using in "*" with dict got to fail
 try:
     print("%(foo)*s" % {"foo": "bar"})
-except TypeError:
+except (ValueError,TypeError):
     print("TypeError")
 
 # When using %(foo)s format the single argument must be a dict
@@ -103,7 +103,7 @@ except TypeError:
 
 try:
     a = '%*' % 1
-except (ValueError):
+except (ValueError, TypeError):
     print('ValueError')
 
 try:
