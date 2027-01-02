@@ -119,16 +119,11 @@ static mp_obj_array_t *array_new(char typecode, size_t n) {
 #endif
 
 #if MICROPY_PY_BUILTINS_BYTEARRAY || MICROPY_PY_ARRAY
-static void array_extend_impl(mp_obj_array_t *array, mp_obj_t arg, char typecode, size_t len) {
+static void array_extend_impl(mp_obj_array_t *array, mp_obj_t arg) {
     mp_obj_t iterable = mp_getiter(arg, NULL);
     mp_obj_t item;
-    size_t i = 0;
     while ((item = mp_iternext(iterable)) != MP_OBJ_STOP_ITERATION) {
-        if (len == 0) {
-            array_append(MP_OBJ_FROM_PTR(array), item);
-        } else {
-            mp_binary_set_val_array(typecode, array->items, i++, item);
-        }
+        array_append(MP_OBJ_FROM_PTR(array), item);
     }
 }
 
@@ -151,17 +146,18 @@ static mp_obj_t array_construct(char typecode, mp_obj_t initializer) {
         return MP_OBJ_FROM_PTR(o);
     }
 
-    size_t len;
-    // Try to create array of exact len if initializer len is known
+    size_t len = 0;
+    // Preallocate room for the items if initializer len is known.  This is only a
+    // hint because it may come from user code, so ignore it if it's out of range.
     mp_obj_t len_in = mp_obj_len_maybe(initializer);
-    if (len_in == MP_OBJ_NULL) {
-        len = 0;
-    } else {
+    if (mp_obj_is_small_int(len_in) && (mp_uint_t)MP_OBJ_SMALL_INT_VALUE(len_in) <= SIZE_MAX / 16) {
         len = MP_OBJ_SMALL_INT_VALUE(len_in);
     }
 
     mp_obj_array_t *array = array_new(typecode, len);
-    array_extend_impl(array, initializer, typecode, len);
+    array->len = 0;
+    array->free = len;
+    array_extend_impl(array, initializer);
     return MP_OBJ_FROM_PTR(array);
 }
 #endif
@@ -427,7 +423,7 @@ static mp_obj_t array_extend(mp_obj_t self_in, mp_obj_t arg_in) {
     // allow to extend by anything that has the buffer protocol (extension to CPython)
     mp_buffer_info_t arg_bufinfo;
     if (!mp_get_buffer(arg_in, &arg_bufinfo, MP_BUFFER_READ)) {
-        array_extend_impl(self, arg_in, 0, 0);
+        array_extend_impl(self, arg_in);
         return mp_const_none;
     }
 
