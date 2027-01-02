@@ -27,6 +27,17 @@
 
 #include "py/runtime.h"
 
+// A KeyboardInterrupt is passed on to the interrupted code rather than dropped.
+static void mp_call_function_protected_handle_exception(mp_obj_base_t *exc) {
+    #if MICROPY_KBD_EXCEPTION
+    if (exc->type == &mp_type_KeyboardInterrupt) {
+        mp_sched_keyboard_interrupt();
+        return;
+    }
+    #endif
+    mp_obj_print_exception(&mp_plat_print, MP_OBJ_FROM_PTR(exc));
+}
+
 mp_obj_t mp_call_function_1_protected(mp_obj_t fun, mp_obj_t arg) {
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
@@ -34,7 +45,7 @@ mp_obj_t mp_call_function_1_protected(mp_obj_t fun, mp_obj_t arg) {
         nlr_pop();
         return ret;
     } else {
-        mp_obj_print_exception(&mp_plat_print, MP_OBJ_FROM_PTR(nlr.ret_val));
+        mp_call_function_protected_handle_exception(nlr.ret_val);
         return MP_OBJ_NULL;
     }
 }
@@ -46,7 +57,7 @@ mp_obj_t mp_call_function_2_protected(mp_obj_t fun, mp_obj_t arg1, mp_obj_t arg2
         nlr_pop();
         return ret;
     } else {
-        mp_obj_print_exception(&mp_plat_print, MP_OBJ_FROM_PTR(nlr.ret_val));
+        mp_call_function_protected_handle_exception(nlr.ret_val);
         return MP_OBJ_NULL;
     }
 }
