@@ -803,27 +803,23 @@ static mp_obj_t str_splitlines(size_t n_args, const mp_obj_t *pos_args, mp_map_t
 
     while (s < top) {
         const byte *start = s;
-        size_t match = 0;
+        const byte *end = s;
         while (s < top) {
-            if (*s == '\n') {
-                match = 1;
+            byte c = *s++;
+            if (c == '\n') {
                 break;
-            } else if (*s == '\r') {
-                if (s[1] == '\n') {
-                    match = 2;
-                } else {
-                    match = 1;
+            } else if (c == '\r') {
+                if (s < top && *s == '\n') {
+                    s++;
                 }
                 break;
             }
-            s++;
+            end = s;
         }
-        size_t sub_len = s - start;
         if (args[ARG_keepends].u_bool) {
-            sub_len += match;
+            end = s;
         }
-        mp_obj_list_append(res, mp_obj_new_str_of_type(self_type, start, sub_len));
-        s += match;
+        mp_obj_list_append(res, mp_obj_new_str_of_type(self_type, start, end - start));
     }
 
     return res;
