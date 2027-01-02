@@ -56,3 +56,7 @@ print(b"abcabc".rsplit(b"bc", 2))
 # negative "maxsplit" should delegate to .split()
 print('abaca'.rsplit('a', -1))
 print('abaca'.rsplit('a', -2))
+
+# maxsplit larger than the string should not over-allocate
+print("a b c".rsplit(" ", 0x3fffffff))
+print(b"a b c".rsplit(b" ", 0x3fffffff))

@@ -13,6 +13,7 @@ print(bytearray(b"mississippi").rstrip(b"ipz"))
 
 print(bytearray(b"abc").split(b"a"))
 print(bytearray(b"abcabc").rsplit(b"bc"))
+print(bytearray(b"").rsplit(b",", 1))
 
 print(bytearray(b"asdfasdf").replace(b"a", b"b"))
 
