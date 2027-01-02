@@ -80,16 +80,15 @@ set(MICROPY_SOURCE_LIB_LIBM
     ${MICROPY_DIR}/lib/libm/atan2f.c
     ${MICROPY_DIR}/lib/libm/atanf.c
     ${MICROPY_DIR}/lib/libm/atanhf.c
-    ${MICROPY_DIR}/lib/libm/ef_rem_pio2.c
     ${MICROPY_DIR}/lib/libm/erf_lgamma.c
     ${MICROPY_DIR}/lib/libm/fmodf.c
     ${MICROPY_DIR}/lib/libm/kf_cos.c
-    ${MICROPY_DIR}/lib/libm/kf_rem_pio2.c
     ${MICROPY_DIR}/lib/libm/kf_sin.c
     ${MICROPY_DIR}/lib/libm/kf_tan.c
     ${MICROPY_DIR}/lib/libm/log1pf.c
     ${MICROPY_DIR}/lib/libm/math.c
     ${MICROPY_DIR}/lib/libm/nearbyintf.c
+    ${MICROPY_DIR}/lib/libm/rem_pio2f.c
     ${MICROPY_DIR}/lib/libm/roundf.c
     ${MICROPY_DIR}/lib/libm/sf_cos.c
     ${MICROPY_DIR}/lib/libm/sf_erf.c

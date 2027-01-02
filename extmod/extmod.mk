@@ -95,16 +95,15 @@ SRC_LIB_LIBM_C += $(addprefix lib/libm/,\
 	atan2f.c \
 	atanf.c \
 	atanhf.c \
-	ef_rem_pio2.c \
 	erf_lgamma.c \
 	fmodf.c \
 	kf_cos.c \
-	kf_rem_pio2.c \
 	kf_sin.c \
 	kf_tan.c \
 	log1pf.c \
 	math.c \
 	nearbyintf.c \
+	rem_pio2f.c \
 	roundf.c \
 	sf_cos.c \
 	sf_erf.c \
@@ -120,9 +119,6 @@ SRC_LIB_LIBM_C += $(addprefix lib/libm/,\
 # Choose only one of these sqrt implementations, software or hardware.
 SRC_LIB_LIBM_SQRT_SW_C += lib/libm/ef_sqrt.c
 SRC_LIB_LIBM_SQRT_HW_C += lib/libm/thumb_vfp_sqrtf.c
-
-# Disable warnings in libm.
-$(BUILD)/lib/libm/kf_rem_pio2.o: CFLAGS += -Wno-maybe-uninitialized
 
 # Double-precision math library.
 SRC_LIB_LIBM_DBL_C += $(addprefix lib/libm_dbl/,\
