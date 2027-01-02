@@ -404,6 +404,11 @@ jobs:
   sanitize_undefined:
     runs-on: ubuntu-latest
     steps:
+    - uses: actions/setup-python@v7
+      with:
+        # Test with the latest released Python 3.x.y version available, as an
+        # early check for testsuite compatibility
+        python-version: '3.x'
     - uses: actions/checkout@v7
     - name: Install packages
       run: tools/ci.sh unix_coverage_setup
