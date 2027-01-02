@@ -399,8 +399,8 @@ static int tinf_inflate_block_data(uzlib_uncomp_t *d, TINF_TREE *lt, TINF_TREE *
             return UZLIB_DATA_ERROR;
         }
 
-        /* literal byte */
-        if (sym < 256) {
+        /* literal byte (a negative sym is an error, caught below) */
+        if ((unsigned int)sym < 256) {
             TINF_PUT(d, sym);
             return UZLIB_OK;
         }
@@ -412,7 +412,7 @@ static int tinf_inflate_block_data(uzlib_uncomp_t *d, TINF_TREE *lt, TINF_TREE *
 
         /* substring from sliding dictionary */
         sym -= 257;
-        if (sym >= 29) {
+        if ((unsigned int)sym >= 29) {
             return UZLIB_DATA_ERROR;
         }
 
@@ -420,7 +420,7 @@ static int tinf_inflate_block_data(uzlib_uncomp_t *d, TINF_TREE *lt, TINF_TREE *
         d->curlen = tinf_read_bits(d, lookup_table[sym].length_bits, lookup_table[sym].length_base);
 
         dist = tinf_decode_symbol(d, dt);
-        if (dist >= 30) {
+        if ((unsigned int)dist >= 30) {
             return UZLIB_DATA_ERROR;
         }
 
