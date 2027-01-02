@@ -847,11 +847,7 @@ static mp_obj_t str_rsplit(size_t n_args, const mp_obj_t *args) {
         return mp_obj_str_split(n_args, args);
     }
 
-    mp_int_t org_splits = splits;
-    // Preallocate list to the max expected # of elements, as we
-    // will fill it from the end.
-    mp_obj_list_t *res = MP_OBJ_TO_PTR(mp_obj_new_list(splits + 1, NULL));
-    mp_int_t idx = splits;
+    mp_obj_list_t *res = MP_OBJ_TO_PTR(mp_obj_new_list(0, NULL));
 
     if (sep == mp_const_none) {
         mp_raise_NotImplementedError(MP_ERROR_TEXT("rsplit(None,n)"));
@@ -863,32 +859,29 @@ static mp_obj_t str_rsplit(size_t n_args, const mp_obj_t *args) {
             mp_raise_ValueError(MP_ERROR_TEXT("empty separator"));
         }
 
+        // Collect the parts from last to first.
         const byte *beg = s;
         const byte *last = s + len;
         for (;;) {
-            s = last - sep_len;
-            for (;;) {
-                if (splits == 0 || s < beg) {
-                    break;
-                } else if (memcmp(s, sep_str, sep_len) == 0) {
-                    break;
-                }
+            // Search backwards for the end of the separator.
+            s = last;
+            while (splits != 0 && (size_t)(s - beg) >= sep_len && memcmp(s - sep_len, sep_str, sep_len) != 0) {
                 s--;
             }
-            if (s < beg || splits == 0) {
-                res->items[idx] = mp_obj_new_str_of_type(self_type, beg, last - beg);
+            if (splits == 0 || (size_t)(s - beg) < sep_len) {
                 break;
             }
-            res->items[idx--] = mp_obj_new_str_of_type(self_type, s + sep_len, last - s - sep_len);
-            last = s;
+            mp_obj_list_append(MP_OBJ_FROM_PTR(res), mp_obj_new_str_of_type(self_type, s, last - s));
+            last = s - sep_len;
             splits--;
         }
-        if (idx != 0) {
-            // We split less parts than split limit, now go cleanup surplus
-            size_t used = org_splits + 1 - idx;
-            memmove(res->items, &res->items[idx], used * sizeof(mp_obj_t));
-            mp_seq_clear(res->items, used, res->alloc, sizeof(*res->items));
-            res->len = used;
+        mp_obj_list_append(MP_OBJ_FROM_PTR(res), mp_obj_new_str_of_type(self_type, beg, last - beg));
+
+        // Put the parts in order.
+        for (mp_obj_t *lo = res->items, *hi = lo + res->len - 1; lo < hi; ++lo, --hi) {
+            mp_obj_t tmp = *lo;
+            *lo = *hi;
+            *hi = tmp;
         }
     }
 
